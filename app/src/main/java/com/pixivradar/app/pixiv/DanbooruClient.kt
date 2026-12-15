@@ -330,7 +330,7 @@ class DanbooruClient(
             profileImageUrls = ProfileImageUrls(medium = firstPreview),
             isFollowed = false
         )
-        val sampleIllusts = effectivePosts.take(3).map { p ->
+        val sampleIllusts = posts.take(3).map { p ->
             val preview = p.largeFileUrl ?: p.previewFileUrl.orEmpty()
             val tags = p.tagStringGeneral.split(' ').filter { it.isNotBlank() }.take(12).map { PixivTag(it) }
             PixivIllust(
@@ -347,7 +347,7 @@ class DanbooruClient(
                 metaSinglePage = PixivMetaSinglePage(originalImageUrl = p.fileUrl ?: preview)
             )
         }
-        val avgFav = effectivePosts.map { it.favCount }.average().toInt()
+        val avgFav = posts.map { it.favCount }.average().toInt()
         val reason = when {
             !coOccurrenceSeed.isNullOrBlank() -> "Danbooru 共现 · 关联自 $coOccurrenceSeed · $postCount 图"
             styleTag.isNotBlank() -> "Danbooru 逆向 · #$styleTag · $postCount 图"
@@ -468,7 +468,7 @@ class DanbooruClient(
             profileImageUrls = ProfileImageUrls(medium = firstPreview),
             isFollowed = false
         )
-        val sampleIllusts = posts.take(3).map { p ->
+        val sampleIllusts = effectivePosts.take(3).map { p ->
             val preview = p.largeFileUrl ?: p.previewFileUrl.orEmpty()
             val tags = p.tagStringGeneral.split(' ').filter { it.isNotBlank() }.take(12).map { PixivTag(it) }
             PixivIllust(
@@ -485,7 +485,7 @@ class DanbooruClient(
                 metaSinglePage = PixivMetaSinglePage(originalImageUrl = p.fileUrl ?: preview)
             )
         }
-        val avgFav = posts.map { it.favCount }.average().toInt()
+        val avgFav = effectivePosts.map { it.favCount }.average().toInt()
         DiscoveredArtistCard(
             user = user,
             sampleIllusts = sampleIllusts,
