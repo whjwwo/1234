@@ -1,0 +1,623 @@
+package com.pixivradar.app.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import com.pixivradar.app.pixiv.PixivIllust
+import com.pixivradar.app.ui.theme.RadarColors
+
+@Composable
+fun RadarBadge(
+    text: String,
+    fg: Color,
+    bg: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = bg,
+        shape = RoundedCornerShape(999.dp)
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
+        )
+    }
+}
+
+@Composable
+fun NaiAvailabilityBadge(
+    tag: String?,
+    postCount: Int?,
+    modifier: Modifier = Modifier,
+    glassOverlay: Boolean = false
+) {
+    if (tag.isNullOrBlank() && postCount == null) return
+    val count = postCount ?: 0
+    val (label, fg, bg) = when {
+        count >= 50 -> Triple(
+            "NAI 稳出 · ${count}图",
+            if (glassOverlay) Color(0xFF6EE7B7) else RadarColors.HumanFg,
+            if (glassOverlay) Color(0xCC0D1B17) else RadarColors.HumanBg
+        )
+        count > 0 -> Triple(
+            "图量偏少 · ${count}图",
+            if (glassOverlay) Color(0xFFFCD34D) else RadarColors.AmberFg,
+            if (glassOverlay) Color(0xCC1F180A) else RadarColors.AmberBg
+        )
+        else -> Triple(
+            "Danbooru 未收录",
+            if (glassOverlay) Color(0xFFD6D3D1) else RadarColors.Muted,
+            if (glassOverlay) Color(0xBB1C1917) else RadarColors.Soft
+        )
+    }
+    RadarBadge(text = label, fg = fg, bg = bg, modifier = modifier)
+}
+
+@Composable
+fun MonoTagCopyChip(
+    formattedTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        color = RadarColors.Soft,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, RadarColors.Border)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = formattedTag,
+                color = RadarColors.Accent,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                imageVector = Icons.Default.ContentCopy,
+                contentDescription = "复制标签",
+                tint = RadarColors.Muted,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun RadarFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) RadarColors.Accent else RadarColors.Soft,
+        animationSpec = tween(180),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) RadarColors.OnAccent else RadarColors.Muted,
+        animationSpec = tween(180),
+        label = "chipFg"
+    )
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = bg
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                color = fg,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun ArtistAvatar(
+    url: String,
+    imageLoader: ImageLoader,
+    size: Dp = 40.dp,
+    modifier: Modifier = Modifier
+) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        imageLoader = imageLoader,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(RadarColors.Soft)
+            .border(1.dp, RadarColors.Border, CircleShape)
+    )
+}
+
+/**
+ * Editorial Asymmetric Bento Collage:
+ * - 3+ works: 1 tall hero artwork on the left (58%) + 2 stacked works on the right (42%)
+ * - 2 works: 2 balanced gallery frames
+ * - 1 work: 1 wide showcase frame
+ */
+@Composable
+fun BentoIllustCollage(
+    illusts: List<PixivIllust>,
+    imageLoader: ImageLoader,
+    onIllustClick: (PixivIllust) -> Unit,
+    modifier: Modifier = Modifier,
+    topLeftOverlay: (@Composable () -> Unit)? = null
+) {
+    if (illusts.isEmpty()) return
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(RadarColors.Soft)
+    ) {
+        when (illusts.size) {
+            1 -> {
+                GalleryImageTile(
+                    illust = illusts[0],
+                    imageLoader = imageLoader,
+                    onClick = { onIllustClick(illusts[0]) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                )
+            }
+            2 -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(210.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    illusts.take(2).forEach { illust ->
+                        GalleryImageTile(
+                            illust = illust,
+                            imageLoader = imageLoader,
+                            onClick = { onIllustClick(illust) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
+            }
+            else -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(236.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    GalleryImageTile(
+                        illust = illusts[0],
+                        imageLoader = imageLoader,
+                        onClick = { onIllustClick(illusts[0]) },
+                        modifier = Modifier
+                            .weight(1.35f)
+                            .fillMaxHeight()
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        GalleryImageTile(
+                            illust = illusts[1],
+                            imageLoader = imageLoader,
+                            onClick = { onIllustClick(illusts[1]) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                        GalleryImageTile(
+                            illust = illusts[2],
+                            imageLoader = imageLoader,
+                            onClick = { onIllustClick(illusts[2]) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (topLeftOverlay != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+            ) {
+                topLeftOverlay()
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryImageTile(
+    illust: PixivIllust,
+    imageLoader: ImageLoader,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .background(RadarColors.Soft)
+            .clickable(onClick = onClick)
+    ) {
+        AsyncImage(
+            model = illust.imageUrls.bestPreview,
+            contentDescription = illust.title,
+            imageLoader = imageLoader,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        if (illust.totalBookmarks > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0x77000000))
+                        )
+                    )
+            )
+            Text(
+                text = "♥ ${illust.totalBookmarks}",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = 7.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SampleIllustStrip(
+    illusts: List<PixivIllust>,
+    imageLoader: ImageLoader,
+    onIllustClick: (PixivIllust) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp)),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        illusts.take(3).forEach { illust ->
+            GalleryImageTile(
+                illust = illust,
+                imageLoader = imageLoader,
+                onClick = { onIllustClick(illust) },
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(0.84f)
+            )
+        }
+        repeat((3 - illusts.size.coerceAtMost(3)).coerceAtLeast(0)) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+fun EmptyPlaceholderCard(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    primaryActionLabel: String? = null,
+    onPrimaryAction: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = RadarColors.Card,
+        shape = RoundedCornerShape(22.dp),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.5.dp,
+        border = BorderStroke(1.dp, RadarColors.Border)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (icon != null) {
+                Surface(
+                    color = RadarColors.AccentBg,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.size(52.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = RadarColors.Accent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+            Text(
+                text = title,
+                color = RadarColors.Ink,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = subtitle,
+                color = RadarColors.Muted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                textAlign = TextAlign.Center
+            )
+            if (primaryActionLabel != null && onPrimaryAction != null) {
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = onPrimaryAction,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RadarColors.Accent,
+                        contentColor = RadarColors.OnAccent
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(primaryActionLabel, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            if (secondaryActionLabel != null && onSecondaryAction != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onSecondaryAction,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, RadarColors.BorderStrong),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(secondaryActionLabel, color = RadarColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsGroupSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            color = RadarColors.Muted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+        )
+        Surface(
+            color = RadarColors.Card,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, RadarColors.Border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    trailingText: String? = null,
+    onClick: () -> Unit,
+    showDivider: Boolean = true,
+    tint: Color = RadarColors.Accent
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = tint.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, color = RadarColors.Muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+                }
+            }
+            if (!trailingText.isNullOrBlank()) {
+                Text(
+                    text = trailingText,
+                    color = RadarColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = RadarColors.Dim,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                color = RadarColors.Border,
+                thickness = 0.7.dp,
+                modifier = Modifier.padding(start = 60.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    showDivider: Boolean = true
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = RadarColors.AccentBg,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = RadarColors.Accent, modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = RadarColors.Muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = RadarColors.OnAccent,
+                    checkedTrackColor = RadarColors.Accent,
+                    uncheckedThumbColor = RadarColors.Muted,
+                    uncheckedTrackColor = RadarColors.Soft,
+                    uncheckedBorderColor = RadarColors.BorderStrong
+                )
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                color = RadarColors.Border,
+                thickness = 0.7.dp,
+                modifier = Modifier.padding(start = 60.dp)
+            )
+        }
+    }
+}
