@@ -58,6 +58,7 @@ import coil.compose.AsyncImage
 import com.pixivradar.app.ui.ArtistProfileUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.NaiAvailabilityBadge
 import com.pixivradar.app.ui.theme.RadarColors
@@ -88,6 +89,7 @@ fun ArtistProfileSheet(
             color = RadarColors.Bg,
             modifier = Modifier
                 .fillMaxSize()
+                .sheetEntrance()
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {

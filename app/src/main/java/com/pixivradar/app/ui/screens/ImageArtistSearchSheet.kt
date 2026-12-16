@@ -75,6 +75,7 @@ import com.pixivradar.app.pixiv.SauceOriginHit
 import com.pixivradar.app.ui.ImageSearchUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.MonoTagCopyChip
@@ -121,6 +122,7 @@ fun ImageArtistSearchSheet(
             color = RadarColors.Bg,
             modifier = Modifier
                 .fillMaxSize()
+                .sheetEntrance()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()

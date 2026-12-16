@@ -70,6 +70,7 @@ import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.EmptyPlaceholderCard
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.components.RankBadge
+import com.pixivradar.app.ui.components.staggeredEntrance
 import com.pixivradar.app.ui.theme.RadarColors
 import com.pixivradar.app.ui.theme.RadarRadius
 import com.pixivradar.app.ui.theme.RadarSpacing
@@ -339,8 +340,8 @@ fun ExploreTab(
                 columns = StaggeredGridCells.Fixed(2),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalItemSpacing = 10.dp
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Md),
+                verticalItemSpacing = RadarSpacing.Md
             ) {
                 if (ui.illusts.isEmpty() && !ui.loading) {
                     item(span = StaggeredGridItemSpan.FullLine) {
@@ -361,7 +362,7 @@ fun ExploreTab(
                         shape = RoundedCornerShape(RadarRadius.Medium),
                         shadowElevation = 1.dp,
                         border = BorderStroke(0.8.dp, RadarColors.Border),
-                        modifier = Modifier.clickable { viewModel.openIllustDetail(illust, ui.illusts) }
+                        modifier = Modifier.staggeredEntrance(index).clickable { viewModel.openIllustDetail(illust, ui.illusts) }
                     ) {
                         Column {
                             Box(

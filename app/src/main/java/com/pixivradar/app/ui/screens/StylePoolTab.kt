@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +73,7 @@ import com.pixivradar.app.ui.components.MonoTagCopyChip
 import com.pixivradar.app.ui.components.NeuralStyleGraph
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
+import com.pixivradar.app.ui.components.staggeredEntrance
 import com.pixivradar.app.ui.theme.RadarColors
 import com.pixivradar.app.ui.theme.RadarRadius
 import com.pixivradar.app.ui.theme.RadarSpacing
@@ -237,7 +238,7 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(RadarSpacing.Md)
                 ) {
-                    items(filtered, key = { it.userId }) { item ->
+                    itemsIndexed(filtered, key = { _, it -> it.userId }) { index, item ->
                         MoodboardStyleCard(
                             item = item,
                             formattedTag = if (item.suggestedTag.isNotBlank()) radarUi.naiTagFormat.format(item.suggestedTag) else "",
@@ -257,7 +258,8 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                             onCopyTag = { viewModel.copyFormattedNaiTag(item.suggestedTag) },
                             onLookupBooru = { viewModel.lookupDanbooruForStylePool(item) },
                             onEdit = { editingItem = item },
-                            onDelete = { viewModel.removeFromStylePool(item.userId) }
+                            onDelete = { viewModel.removeFromStylePool(item.userId) },
+                            modifier = Modifier.staggeredEntrance(index)
                         )
                     }
                 }
@@ -334,14 +336,15 @@ private fun MoodboardStyleCard(
     onCopyTag: () -> Unit,
     onLookupBooru: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         color = RadarColors.Card,
         shape = RoundedCornerShape(RadarRadius.Medium),
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, RadarColors.Border),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column {
             // Tall Cover Image

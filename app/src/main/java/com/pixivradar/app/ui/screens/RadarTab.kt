@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,7 +84,9 @@ import com.pixivradar.app.ui.components.MonoTagCopyChip
 import com.pixivradar.app.ui.components.NaiAvailabilityBadge
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
+import com.pixivradar.app.ui.components.staggeredEntrance
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarElevation
 import com.pixivradar.app.ui.theme.RadarRadius
 import com.pixivradar.app.ui.theme.RadarSpacing
 import com.pixivradar.app.ui.theme.RadarType
@@ -334,7 +336,7 @@ fun RadarTab(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = RadarSpacing.Page, end = RadarSpacing.Page, top = RadarSpacing.Xs, bottom = RadarSpacing.Md),
-            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Md)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Lg)
         ) {
             if (ui.error != null) {
                 item {
@@ -380,7 +382,7 @@ fun RadarTab(
                 }
             }
 
-            items(ui.cards, key = { "${it.user.id}_${it.danbooruTag.orEmpty()}" }) { card ->
+            itemsIndexed(ui.cards, key = { _, it -> "${it.user.id}_${it.danbooruTag.orEmpty()}" }) { index, card ->
                 GalleryArtistCard(
                     card = card,
                     naiTagFormat = ui.naiTagFormat,
@@ -392,7 +394,8 @@ fun RadarTab(
                     onSkip = { viewModel.skipArtistPermanently(card) },
                     onQuickPoolAndCopy = { viewModel.quickAddToStylePoolAndCopy(card) },
                     onPinSeed = { if (card.user.id > 0L) viewModel.pinSeedArtist(card.user) },
-                    onMute = { viewModel.muteArtist(card.user, card.sourceSeedIds) }
+                    onMute = { viewModel.muteArtist(card.user, card.sourceSeedIds) },
+                    modifier = Modifier.staggeredEntrance(index)
                 )
             }
         }
@@ -577,16 +580,17 @@ private fun GalleryArtistCard(
     onSkip: () -> Unit,
     onQuickPoolAndCopy: () -> Unit,
     onPinSeed: () -> Unit,
-    onMute: () -> Unit
+    onMute: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         color = RadarColors.Card,
         shape = RoundedCornerShape(RadarRadius.Large),
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, RadarColors.Border),
-        modifier = Modifier.fillMaxWidth()
+        shadowElevation = RadarElevation.Card,
+        border = BorderStroke(0.5.dp, RadarColors.Border),
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(11.dp)) {
+        Column(modifier = Modifier.padding(RadarSpacing.Card)) {
             // Artist Header
             Row(
                 modifier = Modifier

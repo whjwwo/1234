@@ -1,7 +1,11 @@
 package com.pixivradar.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,10 +43,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,9 +72,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
+import coil.request.ImageRequest
 import coil.compose.AsyncImage
 import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarElevation
 import com.pixivradar.app.ui.theme.RadarRadius
 import com.pixivradar.app.ui.theme.RadarSpacing
 import com.pixivradar.app.ui.theme.RadarType
@@ -127,7 +141,7 @@ fun MonoTagCopyChip(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.heightIn(min = RadarSpacing.TouchTarget).semantics { role = Role.Button; contentDescription = "复制标签 $formattedTag" }.clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = RadarSpacing.TouchTarget).semantics { role = Role.Button; contentDescription = "复制标签 $formattedTag" }.pressable(onClick),
         color = RadarColors.Soft,
         shape = RoundedCornerShape(RadarRadius.Small),
         border = BorderStroke(1.dp, RadarColors.Border)
@@ -180,7 +194,7 @@ fun RadarFilterChip(
             .heightIn(min = RadarSpacing.TouchTarget)
             .clip(RoundedCornerShape(RadarRadius.Pill))
             .semantics { role = Role.Button; this.selected = selected; contentDescription = label }
-            .clickable(onClick = onClick),
+            .pressable(onClick),
         shape = RoundedCornerShape(RadarRadius.Pill),
         color = bg
     ) {
@@ -216,7 +230,7 @@ fun ArtistAvatar(
     modifier: Modifier = Modifier
 ) {
     AsyncImage(
-        model = url,
+        model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(300).build(),
         contentDescription = null,
         imageLoader = imageLoader,
         contentScale = ContentScale.Crop,
@@ -343,10 +357,10 @@ private fun GalleryImageTile(
     Box(
         modifier = modifier
             .background(RadarColors.Soft)
-            .clickable(onClick = onClick)
+            .pressable(onClick)
     ) {
         AsyncImage(
-            model = illust.imageUrls.bestPreview,
+            model = ImageRequest.Builder(LocalContext.current).data(illust.imageUrls.bestPreview).crossfade(300).build(),
             contentDescription = illust.title,
             imageLoader = imageLoader,
             contentScale = ContentScale.Crop,
@@ -422,7 +436,7 @@ fun EmptyPlaceholderCard(
         color = RadarColors.Card,
         shape = RoundedCornerShape(RadarRadius.Large),
         tonalElevation = 0.dp,
-        shadowElevation = 0.5.dp,
+        shadowElevation = RadarElevation.Card,
         border = BorderStroke(1.dp, RadarColors.Border)
     ) {
         Column(
@@ -577,7 +591,7 @@ fun SettingsActionRow(
         if (showDivider) {
             HorizontalDivider(
                 color = RadarColors.Border,
-                thickness = 0.7.dp,
+                thickness = 0.5.dp,
                 modifier = Modifier.padding(start = 60.dp)
             )
         }
@@ -630,7 +644,7 @@ fun SettingsSwitchRow(
         if (showDivider) {
             HorizontalDivider(
                 color = RadarColors.Border,
-                thickness = 0.7.dp,
+                thickness = 0.5.dp,
                 modifier = Modifier.padding(start = 60.dp)
             )
         }
@@ -699,4 +713,65 @@ fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(horizontal = RadarSpacing.Sm, vertical = RadarSpacing.Xs)
         )
     }
+}
+
+/** Press feedback: gentle scale-down with spring release (200-350ms feel). */
+@Composable
+fun Modifier.pressable(onClick: () -> Unit): Modifier {
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "pressScale"
+    )
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .pointerInput(onClick) {
+            detectTapGestures(
+                onPress = {
+                    pressed = true
+                    try { awaitRelease() } finally { pressed = false }
+                },
+                onTap = { onClick() }
+            )
+        }
+}
+
+/** Staggered list entrance: fade + slight rise, delay capped for long lists. */
+@Composable
+fun Modifier.staggeredEntrance(index: Int): Modifier {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay((index.coerceAtMost(8) * 40).toLong())
+        visible = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(300),
+        label = "entranceAlpha"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 24f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "entranceOffset"
+    )
+    return this.alpha(alpha).graphicsLayer { translationY = offsetY }
+}
+
+/** Sheet entrance: slide up + fade. */
+@Composable
+fun Modifier.sheetEntrance(): Modifier {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(250),
+        label = "sheetAlpha"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 80f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "sheetOffset"
+    )
+    return this.alpha(alpha).graphicsLayer { translationY = offsetY }
 }

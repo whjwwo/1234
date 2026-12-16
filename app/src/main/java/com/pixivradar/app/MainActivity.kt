@@ -8,13 +8,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,6 +84,7 @@ import com.pixivradar.app.ui.screens.RadarTab
 import com.pixivradar.app.ui.screens.StylePoolTab
 import com.pixivradar.app.ui.theme.PixivRadarTheme
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarElevation
 import com.pixivradar.app.ui.theme.RadarRadius
 import com.pixivradar.app.ui.theme.RadarSpacing
 import com.pixivradar.app.ui.theme.RadarType
@@ -167,11 +180,21 @@ fun PixivRadarRoot(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (activeTab) {
-                0 -> RadarTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
-                1 -> ExploreTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
-                2 -> StylePoolTab(viewModel = viewModel)
-                else -> ProfileTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (fadeIn(tween(280)) + slideInHorizontally(tween(280)) { it / 12 * dir })
+                        .togetherWith(fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 12 * dir })
+                },
+                label = "tabTransition"
+            ) { tab ->
+                when (tab) {
+                    0 -> RadarTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
+                    1 -> ExploreTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
+                    2 -> StylePoolTab(viewModel = viewModel)
+                    else -> ProfileTab(viewModel = viewModel, onLaunchOAuth = onLaunchOAuth)
+                }
             }
         }
     }
@@ -223,10 +246,24 @@ private fun FloatingGalleryBottomBar(
         Surface(
             color = RadarColors.NavBg,
             shape = RoundedCornerShape(RadarRadius.Large),
-            shadowElevation = 6.dp,
+            shadowElevation = RadarElevation.Raised,
             border = BorderStroke(1.dp, RadarColors.Border),
             modifier = Modifier.fillMaxWidth()
         ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val itemWidth = (maxWidth - RadarSpacing.Md) / items.size
+                val indicatorOffset by animateDpAsState(
+                    targetValue = RadarSpacing.Sm + itemWidth * selectedIndex,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    label = "navIndicator"
+                )
+                Surface(
+                    color = RadarColors.AccentBg,
+                    shape = RoundedCornerShape(RadarRadius.Medium),
+                    modifier = Modifier
+                        .offset(x = indicatorOffset, y = RadarSpacing.Xs)
+                        .size(width = itemWidth, height = RadarSpacing.TouchTarget)
+                ) {}
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,7 +274,7 @@ private fun FloatingGalleryBottomBar(
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
                     val pillBg by animateColorAsState(
-                        targetValue = if (selected) RadarColors.AccentBg else RadarColors.NavBg.copy(alpha = 0f),
+                        targetValue = RadarColors.NavBg.copy(alpha = 0f),
                         animationSpec = tween(200),
                         label = "navPillBg"
                     )
@@ -281,6 +318,7 @@ private fun FloatingGalleryBottomBar(
                         }
                     }
                 }
+            }
             }
         }
     }

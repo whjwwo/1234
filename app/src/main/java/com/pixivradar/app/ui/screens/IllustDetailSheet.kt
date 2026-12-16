@@ -70,6 +70,7 @@ import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.IllustDetailUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
@@ -109,6 +110,7 @@ fun IllustDetailSheet(
             color = RadarColors.Bg,
             modifier = Modifier
                 .fillMaxSize()
+                .sheetEntrance()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()

@@ -77,7 +77,7 @@ private val EditorialIvoryPalette = RadarPalette(
     onAccent = Color(0xFFFFFFFF),
     heroStart = Color(0xFF1B2438),
     heroEnd = Color(0xFF2B416E),
-    navBg = Color(0xF5FFFFFF)
+    navBg = Color(0xD9FFFFFF)
 )
 
 /**
@@ -108,7 +108,7 @@ private val ObsidianStudioPalette = RadarPalette(
     onAccent = Color(0xFF091B36),
     heroStart = Color(0xFF161D30),
     heroEnd = Color(0xFF253459),
-    navBg = Color(0xF2171A23)
+    navBg = Color(0xD9171A23)
 )
 
 
@@ -140,6 +140,13 @@ object RadarSpacing {
     val Page: Dp = 16.dp
     val Card: Dp = 14.dp
     val TouchTarget: Dp = 48.dp
+}
+
+/** Unified shadow hierarchy (soft, wide shadows; glass only for chrome). */
+object RadarElevation {
+    val Card: Dp = 2.dp
+    val Raised: Dp = 6.dp
+    val Overlay: Dp = 12.dp
 }
 
 val LocalRadarPalette = staticCompositionLocalOf { EditorialIvoryPalette }
