@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,6 +55,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pixivradar.app.ui.ExploreTabMode
@@ -63,7 +69,11 @@ import com.pixivradar.app.ui.components.ArtistAvatar
 import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.EmptyPlaceholderCard
 import com.pixivradar.app.ui.components.RadarFilterChip
+import com.pixivradar.app.ui.components.RankBadge
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun ExploreTab(
@@ -91,7 +101,7 @@ fun ExploreTab(
             Text(
                 text = "画廊探索",
                 color = RadarColors.Ink,
-                fontSize = 22.sp,
+                fontSize = RadarType.Display,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.4).sp
             )
@@ -99,24 +109,26 @@ fun ExploreTab(
             // Segmented Pill Bar
             Surface(
                 color = RadarColors.Soft,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RadarRadius.Medium),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)
                 ) {
                     ExploreTabMode.entries.forEach { mode ->
                         val selected = ui.tabMode == mode
                         Surface(
                             color = if (selected) RadarColors.Card else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(RadarRadius.Small),
                             shadowElevation = if (selected) 1.dp else 0.dp,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
+                                .heightIn(min = RadarSpacing.TouchTarget)
+                                .clip(RoundedCornerShape(RadarRadius.Small))
+                                .semantics { role = Role.Tab; this.selected = selected; contentDescription = mode.label }
                                 .clickable {
                                     if (mode == ExploreTabMode.RANKING) {
                                         viewModel.loadExplore(tabMode = mode, rankingMode = ui.rankingMode, loadMore = false)
@@ -132,7 +144,7 @@ fun ExploreTab(
                                 Text(
                                     text = mode.label,
                                     color = if (selected) RadarColors.Ink else RadarColors.Muted,
-                                    fontSize = 13.sp,
+                                    fontSize = RadarType.Body,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
@@ -166,7 +178,7 @@ fun ExploreTab(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                 ) {
                     OutlinedTextField(
                         value = queryInput,
@@ -174,15 +186,15 @@ fun ExploreTab(
                         placeholder = {
                             Text(
                                 if (ui.tabMode == ExploreTabMode.SEARCH_USERS) "搜索画师名..." else "搜索标签或作品...",
-                                fontSize = 13.sp
+                                fontSize = RadarType.Body
                             )
                         },
                         leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = RadarColors.Muted, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, contentDescription = "搜索", tint = RadarColors.Muted, modifier = Modifier.size(18.dp))
                         },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(RadarRadius.Medium)
                     )
                     Button(
                         onClick = {
@@ -192,10 +204,10 @@ fun ExploreTab(
                             containerColor = RadarColors.Accent,
                             contentColor = RadarColors.OnAccent
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        Text("搜索", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("搜索", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -217,7 +229,7 @@ fun ExploreTab(
         if (ui.error != null) {
             Surface(
                 color = RadarColors.DangerBg,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(RadarRadius.Medium),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -225,7 +237,7 @@ fun ExploreTab(
                 Text(
                     text = ui.error ?: "",
                     color = RadarColors.DangerFg,
-                    fontSize = 13.sp,
+                    fontSize = RadarType.Body,
                     modifier = Modifier.padding(12.dp)
                 )
             }
@@ -237,10 +249,19 @@ fun ExploreTab(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (ui.users.isEmpty() && !ui.loading) {
+                    item {
+                        EmptyPlaceholderCard(
+                            icon = Icons.Default.Search,
+                            title = if (ui.query.isBlank()) "搜索画师" else "没有找到画师",
+                            subtitle = if (ui.query.isBlank()) "输入画师名搜索，结果会显示在这里。" else "没有匹配「${ui.query}」的画师，换个关键词试试。"
+                        )
+                    }
+                }
                 items(ui.users, key = { it.user.id }) { preview ->
                     Surface(
                         color = RadarColors.Card,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(RadarRadius.Large),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -261,7 +282,7 @@ fun ExploreTab(
                                     Text(
                                         preview.user.name,
                                         color = RadarColors.Ink,
-                                        fontSize = 15.sp,
+                                        fontSize = RadarType.Subtitle,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -269,21 +290,21 @@ fun ExploreTab(
                                     Text(
                                         "UID: ${preview.user.id}",
                                         color = RadarColors.Muted,
-                                        fontSize = 11.5.sp
+                                        fontSize = RadarType.Caption
                                     )
                                 }
                                 Surface(
                                     color = RadarColors.AccentBg,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(RadarRadius.Small),
                                     modifier = Modifier.clickable { viewModel.pinSeedArtist(preview.user) }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)
                                     ) {
                                         Icon(Icons.Default.Hub, contentDescription = null, tint = RadarColors.Accent, modifier = Modifier.size(14.dp))
-                                        Text("深挖", color = RadarColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("深挖", color = RadarColors.Accent, fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -304,7 +325,7 @@ fun ExploreTab(
                             OutlinedButton(
                                 onClick = { viewModel.loadExplore(loadMore = true) },
                                 enabled = !ui.loading,
-                                shape = RoundedCornerShape(999.dp)
+                                shape = RoundedCornerShape(RadarRadius.Pill)
                             ) {
                                 Text(if (ui.loading) "加载中..." else "加载更多画师")
                             }
@@ -321,14 +342,23 @@ fun ExploreTab(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalItemSpacing = 10.dp
             ) {
-                items(ui.illusts, key = { it.id }) { illust ->
+                if (ui.illusts.isEmpty() && !ui.loading) {
+                    item(span = StaggeredGridItemSpan.FullLine) {
+                        EmptyPlaceholderCard(
+                            icon = Icons.Default.Search,
+                            title = if (ui.tabMode == ExploreTabMode.RANKING) "排行榜暂无作品" else "没有找到作品",
+                            subtitle = if (ui.tabMode == ExploreTabMode.RANKING) "下拉刷新或换个榜单试试。" else "没有匹配「${ui.query}」的作品，换个标签试试。"
+                        )
+                    }
+                }
+                itemsIndexed(ui.illusts, key = { _, it -> it.id }) { index, illust ->
                     val ratio = if (illust.width > 0 && illust.height > 0) {
                         (illust.width.toFloat() / illust.height.toFloat()).coerceIn(0.62f, 1.45f)
                     } else 0.82f
 
                     Surface(
                         color = RadarColors.Card,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         shadowElevation = 1.dp,
                         border = BorderStroke(0.8.dp, RadarColors.Border),
                         modifier = Modifier.clickable { viewModel.openIllustDetail(illust, ui.illusts) }
@@ -338,7 +368,7 @@ fun ExploreTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(ratio)
-                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                                    .clip(RoundedCornerShape(topStart = RadarRadius.Medium, topEnd = RadarRadius.Medium))
                                     .background(RadarColors.Soft)
                             ) {
                                 AsyncImage(
@@ -348,6 +378,12 @@ fun ExploreTab(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                                if (ui.tabMode == ExploreTabMode.RANKING) {
+                                    RankBadge(
+                                        rank = index + 1,
+                                        modifier = Modifier.align(Alignment.TopStart).padding(RadarSpacing.Sm)
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
@@ -362,7 +398,7 @@ fun ExploreTab(
                                 Text(
                                     text = "♥ ${illust.totalBookmarks}",
                                     color = Color.White,
-                                    fontSize = 10.5.sp,
+                                    fontSize = RadarType.Badge,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
@@ -373,7 +409,7 @@ fun ExploreTab(
                                 Text(
                                     illust.title,
                                     color = RadarColors.Ink,
-                                    fontSize = 12.5.sp,
+                                    fontSize = RadarType.Body,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -382,10 +418,10 @@ fun ExploreTab(
                                 Text(
                                     illust.user.name,
                                     color = RadarColors.Muted,
-                                    fontSize = 11.sp,
+                                    fontSize = RadarType.Badge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable { viewModel.openArtistProfile(illust.user) }
+                                    modifier = Modifier.heightIn(min = RadarSpacing.TouchTarget).clickable { viewModel.openArtistProfile(illust.user) }
                                 )
                             }
                         }
@@ -414,7 +450,7 @@ fun ExploreTab(
                             OutlinedButton(
                                 onClick = { viewModel.loadExplore(loadMore = true) },
                                 enabled = !ui.loading,
-                                shape = RoundedCornerShape(999.dp)
+                                shape = RoundedCornerShape(RadarRadius.Pill)
                             ) {
                                 Text(if (ui.loading) "加载中..." else "加载更多作品")
                             }

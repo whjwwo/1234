@@ -45,8 +45,12 @@ import com.pixivradar.app.ui.MyBookmarksUiState
 import com.pixivradar.app.ui.MyFollowingUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.SampleIllustStrip
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,23 +114,23 @@ private fun IllustListBottomSheet(
                 .fillMaxHeight(0.86f)
                 .padding(horizontal = 14.dp)
         ) {
-            Text(title, color = RadarColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            SheetTopBar(title = title, onDismiss = onDismiss)
             Spacer(Modifier.height(10.dp))
             if (error != null) {
-                Text(error, color = RadarColors.DangerFg, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
+                Text(error, color = RadarColors.DangerFg, fontSize = RadarType.Caption)
+                Spacer(Modifier.height(RadarSpacing.Sm))
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
+                verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(illusts, key = { it.id }) { illust ->
                     Surface(
                         color = RadarColors.Card,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(RadarRadius.Small),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier.clickable { viewModel.openIllustDetail(illust, illusts) }
                     ) {
@@ -139,13 +143,13 @@ private fun IllustListBottomSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(0.85f)
-                                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                                    .clip(RoundedCornerShape(topStart = RadarRadius.Small, topEnd = RadarRadius.Small))
                                     .background(RadarColors.Soft)
                             )
                             Text(
                                 illust.title,
                                 color = RadarColors.Ink,
-                                fontSize = 12.sp,
+                                fontSize = RadarType.Caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -203,11 +207,11 @@ fun MyFollowingSheet(
                 .fillMaxHeight(0.86f)
                 .padding(horizontal = 14.dp)
         ) {
-            Text("我的关注", color = RadarColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            SheetTopBar(title = "我的关注", onDismiss = onDismiss)
             Spacer(Modifier.height(10.dp))
             if (state.error != null) {
-                Text(state.error, color = RadarColors.DangerFg, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
+                Text(state.error, color = RadarColors.DangerFg, fontSize = RadarType.Caption)
+                Spacer(Modifier.height(RadarSpacing.Sm))
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -217,7 +221,7 @@ fun MyFollowingSheet(
                 items(state.users, key = { it.user.id }) { preview ->
                     Surface(
                         color = RadarColors.Card,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -240,7 +244,7 @@ fun MyFollowingSheet(
                                 Text(
                                     preview.user.name,
                                     color = RadarColors.Ink,
-                                    fontSize = 14.sp,
+                                    fontSize = RadarType.Body,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -253,11 +257,11 @@ fun MyFollowingSheet(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text("2-Hop深挖", fontSize = 11.sp)
+                                    Text("2-Hop深挖", fontSize = RadarType.Badge)
                                 }
                             }
                             if (preview.illusts.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(RadarSpacing.Sm))
                                 SampleIllustStrip(
                                     illusts = preview.illusts,
                                     imageLoader = viewModel.imageLoader,

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,11 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -50,11 +53,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun RadarBadge(
@@ -66,12 +77,12 @@ fun RadarBadge(
     Surface(
         modifier = modifier,
         color = bg,
-        shape = RoundedCornerShape(999.dp)
+        shape = RoundedCornerShape(RadarRadius.Pill)
     ) {
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
+            fontSize = RadarType.Badge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -116,9 +127,9 @@ fun MonoTagCopyChip(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = RadarSpacing.TouchTarget).semantics { role = Role.Button; contentDescription = "复制标签 $formattedTag" }.clickable(onClick = onClick),
         color = RadarColors.Soft,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(RadarRadius.Small),
         border = BorderStroke(1.dp, RadarColors.Border)
     ) {
         Row(
@@ -129,7 +140,7 @@ fun MonoTagCopyChip(
             Text(
                 text = formattedTag,
                 color = RadarColors.Accent,
-                fontSize = 11.5.sp,
+                fontSize = RadarType.Caption,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -166,13 +177,15 @@ fun RadarFilterChip(
     )
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .heightIn(min = RadarSpacing.TouchTarget)
+            .clip(RoundedCornerShape(RadarRadius.Pill))
+            .semantics { role = Role.Button; this.selected = selected; contentDescription = label }
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(RadarRadius.Pill),
         color = bg
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.5.dp),
+            modifier = Modifier.padding(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -187,7 +200,7 @@ fun RadarFilterChip(
             Text(
                 text = label,
                 color = fg,
-                fontSize = 12.sp,
+                fontSize = RadarType.Caption,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )
@@ -233,7 +246,7 @@ fun BentoIllustCollage(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(RadarRadius.Medium))
             .background(RadarColors.Soft)
     ) {
         when (illusts.size) {
@@ -354,7 +367,7 @@ private fun GalleryImageTile(
             Text(
                 text = "♥ ${illust.totalBookmarks}",
                 color = Color.White,
-                fontSize = 10.sp,
+                fontSize = RadarType.Badge,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -374,7 +387,7 @@ fun SampleIllustStrip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(RadarRadius.Medium)),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         illusts.take(3).forEach { illust ->
@@ -407,7 +420,7 @@ fun EmptyPlaceholderCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = RadarColors.Card,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RadarRadius.Large),
         tonalElevation = 0.dp,
         shadowElevation = 0.5.dp,
         border = BorderStroke(1.dp, RadarColors.Border)
@@ -421,7 +434,7 @@ fun EmptyPlaceholderCard(
             if (icon != null) {
                 Surface(
                     color = RadarColors.AccentBg,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     modifier = Modifier.size(52.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -438,15 +451,15 @@ fun EmptyPlaceholderCard(
             Text(
                 text = title,
                 color = RadarColors.Ink,
-                fontSize = 17.sp,
+                fontSize = RadarType.Title,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RadarSpacing.Sm))
             Text(
                 text = subtitle,
                 color = RadarColors.Muted,
-                fontSize = 13.sp,
+                fontSize = RadarType.Body,
                 lineHeight = 19.sp,
                 textAlign = TextAlign.Center
             )
@@ -458,23 +471,23 @@ fun EmptyPlaceholderCard(
                         containerColor = RadarColors.Accent,
                         contentColor = RadarColors.OnAccent
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(primaryActionLabel, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(primaryActionLabel, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
             if (secondaryActionLabel != null && onSecondaryAction != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(RadarSpacing.Sm))
                 OutlinedButton(
                     onClick = onSecondaryAction,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     border = BorderStroke(1.dp, RadarColors.BorderStrong),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(secondaryActionLabel, color = RadarColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(secondaryActionLabel, color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
         }
@@ -491,14 +504,14 @@ fun SettingsGroupSection(
         Text(
             text = title,
             color = RadarColors.Muted,
-            fontSize = 12.sp,
+            fontSize = RadarType.Caption,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.4.sp,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
         )
         Surface(
             color = RadarColors.Card,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(RadarRadius.Medium),
             border = BorderStroke(1.dp, RadarColors.Border),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -524,31 +537,33 @@ fun SettingsActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = RadarSpacing.TouchTarget)
+                .semantics { role = Role.Button; contentDescription = title }
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = RadarSpacing.Card, vertical = RadarSpacing.Md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 color = tint.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(RadarRadius.Small),
                 modifier = Modifier.size(34.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(RadarSpacing.Md))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(title, color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, color = RadarColors.Muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+                    Text(subtitle, color = RadarColors.Muted, fontSize = RadarType.Caption, lineHeight = 16.sp)
                 }
             }
             if (!trailingText.isNullOrBlank()) {
                 Text(
                     text = trailingText,
                     color = RadarColors.Muted,
-                    fontSize = 12.sp,
+                    fontSize = RadarType.Caption,
                     modifier = Modifier.padding(end = 4.dp)
                 )
             }
@@ -587,19 +602,19 @@ fun SettingsSwitchRow(
         ) {
             Surface(
                 color = RadarColors.AccentBg,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(RadarRadius.Small),
                 modifier = Modifier.size(34.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, tint = RadarColors.Accent, modifier = Modifier.size(18.dp))
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(RadarSpacing.Md))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(subtitle, color = RadarColors.Muted, fontSize = 11.5.sp, lineHeight = 16.sp)
+                Text(title, color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = RadarColors.Muted, fontSize = RadarType.Caption, lineHeight = 16.sp)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(RadarSpacing.Sm))
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
@@ -619,5 +634,69 @@ fun SettingsSwitchRow(
                 modifier = Modifier.padding(start = 60.dp)
             )
         }
+    }
+}
+
+/** Unified sheet top bar: close button always at the trailing end, 48dp target. */
+@Composable
+fun SheetTopBar(
+    title: String,
+    subtitle: String? = null,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(RadarSpacing.Md))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = RadarColors.Ink,
+                fontSize = RadarType.Title,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = RadarColors.Muted,
+                    fontSize = RadarType.Caption,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (actions != null) actions()
+        IconButton(onClick = onDismiss, modifier = Modifier.size(RadarSpacing.TouchTarget)) {
+            Icon(Icons.Default.Close, contentDescription = "关闭", tint = RadarColors.Ink)
+        }
+    }
+}
+
+/** Ranking position badge; top 3 get medal colors. */
+@Composable
+fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
+    val bg = when (rank) {
+        1 -> Color(0xE6B8860B)
+        2 -> Color(0xE66B7280)
+        3 -> Color(0xE69A5B2E)
+        else -> Color(0xCC1C1917)
+    }
+    Surface(modifier = modifier, color = bg, shape = RoundedCornerShape(RadarRadius.Pill)) {
+        Text(
+            text = "#$rank",
+            color = Color.White,
+            fontSize = RadarType.Badge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = RadarSpacing.Sm, vertical = RadarSpacing.Xs)
+        )
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.screens.ArtistProfileSheet
@@ -66,6 +72,9 @@ import com.pixivradar.app.ui.screens.RadarTab
 import com.pixivradar.app.ui.screens.StylePoolTab
 import com.pixivradar.app.ui.theme.PixivRadarTheme
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 data class NavItemSpec(
     val label: String,
@@ -141,7 +150,7 @@ fun PixivRadarRoot(
                     snackbarData = data,
                     containerColor = RadarColors.Ink,
                     contentColor = RadarColors.Card,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(RadarRadius.Medium)
                 )
             }
         },
@@ -208,12 +217,12 @@ private fun FloatingGalleryBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Sm),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             color = RadarColors.NavBg,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(RadarRadius.Large),
             shadowElevation = 6.dp,
             border = BorderStroke(1.dp, RadarColors.Border),
             modifier = Modifier.fillMaxWidth()
@@ -239,10 +248,12 @@ private fun FloatingGalleryBottomBar(
                     )
                     Surface(
                         color = pillBg,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
+                            .heightIn(min = RadarSpacing.TouchTarget)
+                            .clip(RoundedCornerShape(RadarRadius.Medium))
+                            .semantics { role = Role.Tab; this.selected = selected; contentDescription = item.label }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -250,7 +261,7 @@ private fun FloatingGalleryBottomBar(
                             )
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 5.dp),
+                            modifier = Modifier.padding(vertical = RadarSpacing.Sm),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
@@ -263,7 +274,7 @@ private fun FloatingGalleryBottomBar(
                             Text(
                                 text = item.label,
                                 color = contentColor,
-                                fontSize = 11.sp,
+                                fontSize = RadarType.Badge,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1
                             )

@@ -81,6 +81,9 @@ import com.pixivradar.app.ui.components.SettingsGroupSection
 import com.pixivradar.app.ui.components.SettingsSwitchRow
 import com.pixivradar.app.ui.theme.AppThemeMode
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun ProfileTab(
@@ -132,7 +135,7 @@ fun ProfileTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(RadarRadius.Large))
                     .background(
                         Brush.linearGradient(
                             colors = listOf(RadarColors.HeroStart, RadarColors.HeroEnd)
@@ -145,14 +148,14 @@ fun ProfileTab(
                         Text(
                             text = "Pixiv 账号",
                             color = Color.White,
-                            fontSize = 19.sp,
+                            fontSize = RadarType.Title,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(RadarSpacing.Xs))
                         Text(
                             text = "登录后同步关注图谱，开启全模式画师雷达与 2-Hop 深挖。",
                             color = Color(0xCCFFFFFF),
-                            fontSize = 12.5.sp,
+                            fontSize = RadarType.Body,
                             lineHeight = 18.sp
                         )
                         Spacer(Modifier.height(14.dp))
@@ -163,20 +166,20 @@ fun ProfileTab(
                                     containerColor = Color.White,
                                     contentColor = Color(0xFF17223B)
                                 ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("OAuth 登录", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("OAuth 登录", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { showTokenDialog = true },
                                 border = BorderStroke(1.dp, Color(0x66FFFFFF)),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Token 登录", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text("Token 登录", color = Color.White, fontSize = RadarType.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                             }
                         }
                     }
@@ -185,27 +188,27 @@ fun ProfileTab(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ArtistAvatar(url = s.avatarUrl, imageLoader = viewModel.imageLoader, size = 48.dp)
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(RadarSpacing.Md))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     s.userName,
                                     color = Color.White,
-                                    fontSize = 17.sp,
+                                    fontSize = RadarType.Title,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text("UID ${s.userId}", color = Color(0xBBFFFFFF), fontSize = 12.sp)
+                                Text("UID ${s.userId}", color = Color(0xBBFFFFFF), fontSize = RadarType.Caption)
                             }
                             Surface(
                                 color = Color(0x28FFFFFF),
-                                shape = RoundedCornerShape(999.dp),
+                                shape = RoundedCornerShape(RadarRadius.Pill),
                                 modifier = Modifier.clickable { viewModel.logoutPixiv() }
                             ) {
                                 Text(
                                     "退出",
                                     color = Color.White,
-                                    fontSize = 12.sp,
+                                    fontSize = RadarType.Caption,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                 )
@@ -216,18 +219,18 @@ fun ProfileTab(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                         ) {
                             HeroStatTile("已关注", "${followed.size}", Modifier.weight(1f))
                             HeroStatTile("已过滤", "$seenCount", Modifier.weight(1f))
                             HeroStatTile("记忆样本", "$memoryEpisodes", Modifier.weight(1f))
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(RadarSpacing.Md))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                         ) {
                             HeroShortcutChip(
                                 icon = Icons.Default.Sync,
@@ -280,14 +283,14 @@ fun ProfileTab(
         item {
             SettingsGroupSection(title = "界面外观") {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                         Icon(Icons.Default.Palette, contentDescription = null, tint = RadarColors.Accent, modifier = Modifier.size(18.dp))
-                        Text("画廊主题", color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("画廊主题", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                     ) {
                         AppThemeMode.entries.forEach { mode ->
                             RadarFilterChip(
@@ -313,8 +316,8 @@ fun ProfileTab(
                 )
 
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Text("默认复制格式", color = RadarColors.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
+                    Text("默认复制格式", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(RadarSpacing.Sm))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NaiTagFormat.entries.forEach { fmt ->
                             RadarFilterChip(
@@ -327,8 +330,8 @@ fun ProfileTab(
                 }
 
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text("已看画师复现策略", color = RadarColors.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
+                    Text("已看画师复现策略", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(RadarSpacing.Sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0 to "严格零重复", 30 to "30天后解禁", 90 to "90天后解禁").forEach { (days, label) ->
                             RadarFilterChip(
@@ -457,19 +460,19 @@ fun ProfileTab(
                     Text(
                         "已屏蔽画师 (${muted.size})",
                         color = RadarColors.Muted,
-                        fontSize = 12.sp,
+                        fontSize = RadarType.Caption,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 6.dp)
                     )
                     TextButton(onClick = { viewModel.clearAllMuted() }) {
-                        Text("全部解除", color = RadarColors.DangerFg, fontSize = 12.sp)
+                        Text("全部解除", color = RadarColors.DangerFg, fontSize = RadarType.Caption)
                     }
                 }
             }
             items(muted, key = { it.userId }) { st ->
                 Surface(
                     color = RadarColors.Card,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     border = BorderStroke(1.dp, RadarColors.Border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -480,12 +483,12 @@ fun ProfileTab(
                         Text(
                             st.name.ifBlank { "UID: ${st.userId}" },
                             color = RadarColors.Ink,
-                            fontSize = 13.5.sp,
+                            fontSize = RadarType.Body,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { viewModel.unmuteArtist(st.userId) }) {
-                            Text("解除屏蔽", color = RadarColors.Accent, fontSize = 12.sp)
+                            Text("解除屏蔽", color = RadarColors.Accent, fontSize = RadarType.Caption)
                         }
                     }
                 }
@@ -534,11 +537,11 @@ fun ProfileTab(
             onDismissRequest = { showImportNaiDialog = false },
             title = { Text("批量导入已有 NAI 画师串") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                     Text(
                         "支持直接粘贴 NovelAI 提示词（自动清洗 artist:、by、权重括号与逗号/换行分隔）。",
                         color = RadarColors.Muted,
-                        fontSize = 12.sp
+                        fontSize = RadarType.Caption
                     )
                     OutlinedTextField(
                         value = raw,
@@ -570,10 +573,10 @@ fun ProfileTab(
             onDismissRequest = { showProxyDialog = false },
             title = { Text("代理设置") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                     OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text("主机（留空直连，如 127.0.0.1）") }, singleLine = true)
                     OutlinedTextField(value = port, onValueChange = { port = it }, label = { Text("端口（如 7890）") }, singleLine = true)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                         RadarFilterChip(label = "HTTP", selected = !isSocks5, onClick = { isSocks5 = false })
                         RadarFilterChip(label = "SOCKS5", selected = isSocks5, onClick = { isSocks5 = true })
                     }
@@ -606,7 +609,7 @@ fun ProfileTab(
                     Text(
                         "默认已内置免费公开 Kaloscope Space 与公共 IQDB，无需任何配置即可使用。如需接入自建节点或官方高速 Danbooru IQDB，可在此填写：",
                         color = RadarColors.Muted,
-                        fontSize = 12.sp,
+                        fontSize = RadarType.Caption,
                         lineHeight = 17.sp
                     )
                     OutlinedTextField(
@@ -667,7 +670,7 @@ fun ProfileTab(
             onDismissRequest = { showGelbooruDialog = false },
             title = { Text("Gelbooru API 凭据") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                     OutlinedTextField(value = uid, onValueChange = { uid = it }, label = { Text("user_id") }, singleLine = true)
                     OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("api_key") }, singleLine = true)
                 }
@@ -705,7 +708,7 @@ private fun MemoryInsightBottomSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Lg)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -716,13 +719,13 @@ private fun MemoryInsightBottomSheet(
                     Text(
                         "本地小记忆模型 · 审美梳理",
                         color = RadarColors.Ink,
-                        fontSize = 18.sp,
+                        fontSize = RadarType.Title,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         "纯本地双记忆网络（零大模型 / 零云端上传）",
                         color = RadarColors.Muted,
-                        fontSize = 11.5.sp
+                        fontSize = RadarType.Caption
                     )
                 }
                 if (report != null) {
@@ -737,13 +740,13 @@ private fun MemoryInsightBottomSheet(
             if (report == null || report.totalEpisodes == 0) {
                 Surface(
                     color = RadarColors.Soft,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "记忆模型正在冷启动：在雷达页执行「收池+复制」「跳过」「深挖」或「屏蔽」后，模型会自动提取双语画风标签、建立赫布突触，并在这里自动聚类出你的专属审美簇。",
                         color = RadarColors.Muted,
-                        fontSize = 13.sp,
+                        fontSize = RadarType.Body,
                         lineHeight = 19.sp,
                         modifier = Modifier.padding(14.dp)
                     )
@@ -752,7 +755,7 @@ private fun MemoryInsightBottomSheet(
                 // Overview Strip
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                 ) {
                     MemoryStatCard("交互记忆", "${report.totalEpisodes}", Modifier.weight(1f))
                     MemoryStatCard("风格节点", "${report.totalTagNodes}", Modifier.weight(1f))
@@ -761,12 +764,12 @@ private fun MemoryInsightBottomSheet(
 
                 // Consolidated Taste Archetypes
                 if (report.archetypes.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("自动梳理的审美簇（Taste Archetypes）", color = RadarColors.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
+                        Text("自动梳理的审美簇（Taste Archetypes）", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Bold)
                         report.archetypes.forEach { arch ->
                             Surface(
                                 color = RadarColors.CardElevated,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 border = BorderStroke(1.dp, RadarColors.Border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -779,7 +782,7 @@ private fun MemoryInsightBottomSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(arch.title, color = RadarColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(arch.title, color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                                         RadarBadge(
                                             text = "强度 ${String.format("%.1f", arch.strength)}",
                                             fg = RadarColors.HumanFg,
@@ -807,7 +810,7 @@ private fun MemoryInsightBottomSheet(
                 // Short-Term Working Memory (24h Ebbinghaus)
                 if (report.shortTermMood.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("近期情绪偏好（24h 短期记忆）", color = RadarColors.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text("近期情绪偏好（24h 短期记忆）", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Bold)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -826,7 +829,7 @@ private fun MemoryInsightBottomSheet(
                 // Negative Triggers / Auto-Avoided Styles
                 if (report.negativeTriggers.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("自动避坑触发词（跳过/屏蔽习得）", color = RadarColors.Ink, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text("自动避坑触发词（跳过/屏蔽习得）", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Bold)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -855,17 +858,17 @@ private fun MemoryInsightBottomSheet(
                         containerColor = RadarColors.Accent,
                         contentColor = RadarColors.OnAccent
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     modifier = Modifier.weight(1.2f)
                 ) {
-                    Text("立即重新梳理", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("立即重新梳理", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
                     onClick = onReset,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     modifier = Modifier.weight(0.9f)
                 ) {
-                    Text("重置记忆", color = RadarColors.DangerFg, fontSize = 13.sp)
+                    Text("重置记忆", color = RadarColors.DangerFg, fontSize = RadarType.Body)
                 }
             }
         }
@@ -876,15 +879,15 @@ private fun MemoryInsightBottomSheet(
 private fun MemoryStatCard(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
         color = RadarColors.Soft,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, color = RadarColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = RadarColors.Muted, fontSize = 11.sp)
+            Text(value, color = RadarColors.Ink, fontSize = RadarType.Title, fontWeight = FontWeight.Bold)
+            Text(label, color = RadarColors.Muted, fontSize = RadarType.Badge)
         }
     }
 }
@@ -897,15 +900,15 @@ private fun HeroStatTile(
 ) {
     Surface(
         color = Color(0x1EFFFFFF),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         modifier = modifier
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = Color(0xBBFFFFFF), fontSize = 11.sp)
+            Text(value, color = Color.White, fontSize = RadarType.Title, fontWeight = FontWeight.Bold)
+            Text(label, color = Color(0xBBFFFFFF), fontSize = RadarType.Badge)
         }
     }
 }
@@ -919,7 +922,7 @@ private fun HeroShortcutChip(
 ) {
     Surface(
         color = Color(0x24FFFFFF),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Column(
@@ -928,7 +931,7 @@ private fun HeroShortcutChip(
         ) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.height(3.dp))
-            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(label, color = Color.White, fontSize = RadarType.Badge, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

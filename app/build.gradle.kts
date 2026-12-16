@@ -14,8 +14,8 @@ android {
         applicationId = "com.pixivradar.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "3.3.2"
+        versionCode = 18
+        versionName = "3.3.3"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

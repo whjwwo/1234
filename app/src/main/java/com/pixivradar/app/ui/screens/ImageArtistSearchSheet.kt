@@ -75,12 +75,16 @@ import com.pixivradar.app.pixiv.SauceOriginHit
 import com.pixivradar.app.ui.ImageSearchUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.MonoTagCopyChip
 import com.pixivradar.app.ui.components.NaiAvailabilityBadge
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 import java.util.Locale
 
 @Composable
@@ -122,47 +126,29 @@ fun ImageArtistSearchSheet(
                 .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top Header Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = RadarColors.Ink)
+                SheetTopBar(
+                    title = "以图寻师 · 多引擎",
+                    subtitle = "Kaloscope 画风 + IQDB + SauceNAO / ASCII2D",
+                    onDismiss = onDismiss,
+                    modifier = Modifier.padding(horizontal = RadarSpacing.Page, vertical = RadarSpacing.Sm),
+                    actions = {
+                        OutlinedButton(
+                            onClick = { galleryPicker.launch("image/*") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(RadarRadius.Pill),
+                            border = BorderStroke(1.dp, RadarColors.AccentBorder)
+                        ) {
+                            Icon(
+                                Icons.Default.AddPhotoAlternate,
+                                contentDescription = null,
+                                tint = RadarColors.Accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(RadarSpacing.Xs))
+                            Text("选图", color = RadarColors.Accent, fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                        Text(
-                            text = "以图寻师 · 多引擎",
-                            color = RadarColors.Ink,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Kaloscope 画风 + IQDB + SauceNAO / ASCII2D",
-                            color = RadarColors.Muted,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { galleryPicker.launch("image/*") },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, RadarColors.AccentBorder)
-                    ) {
-                        Icon(
-                            Icons.Default.AddPhotoAlternate,
-                            contentDescription = null,
-                            tint = RadarColors.Accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("选图", color = RadarColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                )
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -173,7 +159,7 @@ fun ImageArtistSearchSheet(
                     item {
                         Surface(
                             color = RadarColors.Card,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(RadarRadius.Medium),
                             border = BorderStroke(1.dp, RadarColors.Border),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -186,7 +172,7 @@ fun ImageArtistSearchSheet(
                                     // Empty Image Dropzone
                                     Surface(
                                         color = RadarColors.Soft,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(RadarRadius.Medium),
                                         border = BorderStroke(1.dp, RadarColors.AccentBorder),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -197,7 +183,7 @@ fun ImageArtistSearchSheet(
                                                 .fillMaxWidth()
                                                 .padding(vertical = 26.dp, horizontal = 16.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                         ) {
                                             Icon(
                                                 Icons.Default.ImageSearch,
@@ -208,16 +194,16 @@ fun ImageArtistSearchSheet(
                                             Text(
                                                 text = "从相册选择任意插画或 AI 跑图",
                                                 color = RadarColors.Ink,
-                                                fontSize = 14.5.sp,
+                                                fontSize = RadarType.Subtitle,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
                                                 text = "支持截图、二次元插画与 NovelAI 生成图，自动识别最接近的 Danbooru 画师串",
                                                 color = RadarColors.Muted,
-                                                fontSize = 11.5.sp
+                                                fontSize = RadarType.Caption
                                             )
                                             Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                                                 modifier = Modifier.padding(top = 4.dp)
                                             ) {
                                                 Button(
@@ -226,21 +212,21 @@ fun ImageArtistSearchSheet(
                                                         containerColor = RadarColors.Accent,
                                                         contentColor = RadarColors.OnAccent
                                                     ),
-                                                    shape = RoundedCornerShape(999.dp),
+                                                    shape = RoundedCornerShape(RadarRadius.Pill),
                                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                                 ) {
                                                     Icon(Icons.Default.AddPhotoAlternate, null, Modifier.size(16.dp))
                                                     Spacer(Modifier.width(5.dp))
-                                                    Text("打开相册", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text("打开相册", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                                                 }
                                                 OutlinedButton(
                                                     onClick = { showUrlBox = !showUrlBox },
-                                                    shape = RoundedCornerShape(999.dp),
+                                                    shape = RoundedCornerShape(RadarRadius.Pill),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                                 ) {
                                                     Icon(Icons.Default.Link, null, Modifier.size(15.dp))
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Text("贴链接", fontSize = 12.sp)
+                                                    Spacer(Modifier.width(RadarSpacing.Xs))
+                                                    Text("贴链接", fontSize = RadarType.Caption)
                                                 }
                                             }
                                         }
@@ -259,18 +245,18 @@ fun ImageArtistSearchSheet(
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .size(76.dp)
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(RoundedCornerShape(RadarRadius.Medium))
                                                 .background(RadarColors.Soft)
                                                 .clickable { galleryPicker.launch("image/*") }
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)
                                         ) {
                                             Text(
                                                 text = state.sourceLabel.ifBlank { "已选参考图" },
                                                 color = RadarColors.Ink,
-                                                fontSize = 13.5.sp,
+                                                fontSize = RadarType.Body,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -279,31 +265,31 @@ fun ImageArtistSearchSheet(
                                                 Text(
                                                     text = "双引擎完成 · 耗时 ${String.format(Locale.US, "%.1fs", state.totalElapsedMs / 1000.0)} · 共 ${state.matches.size} 位画师",
                                                     color = RadarColors.Muted,
-                                                    fontSize = 11.5.sp
+                                                    fontSize = RadarType.Caption
                                                 )
                                             } else if (state.loading) {
                                                 Text(
                                                     text = "正在并行分析画风特征与视觉反查...",
                                                     color = RadarColors.Accent,
-                                                    fontSize = 11.5.sp
+                                                    fontSize = RadarType.Caption
                                                 )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 OutlinedButton(
                                                     onClick = { galleryPicker.launch("image/*") },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(999.dp),
+                                                    shape = RoundedCornerShape(RadarRadius.Pill),
                                                     modifier = Modifier.height(30.dp)
                                                 ) {
-                                                    Text("换图", fontSize = 11.5.sp)
+                                                    Text("换图", fontSize = RadarType.Caption)
                                                 }
                                                 OutlinedButton(
                                                     onClick = { showUrlBox = !showUrlBox },
                                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(999.dp),
+                                                    shape = RoundedCornerShape(RadarRadius.Pill),
                                                     modifier = Modifier.height(30.dp)
                                                 ) {
-                                                    Text("链接", fontSize = 11.5.sp)
+                                                    Text("链接", fontSize = RadarType.Caption)
                                                 }
                                                 if (state.imageBytes != null && !state.loading) {
                                                     OutlinedButton(
@@ -311,12 +297,12 @@ fun ImageArtistSearchSheet(
                                                             viewModel.reanalyzeCurrentImage(state.selectedModel, state.topK)
                                                         },
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                        shape = RoundedCornerShape(999.dp),
+                                                        shape = RoundedCornerShape(RadarRadius.Pill),
                                                         modifier = Modifier.height(30.dp)
                                                     ) {
                                                         Icon(Icons.Default.Refresh, null, Modifier.size(13.dp))
                                                         Spacer(Modifier.width(3.dp))
-                                                        Text("重跑", fontSize = 11.5.sp)
+                                                        Text("重跑", fontSize = RadarType.Caption)
                                                     }
                                                 }
                                             }
@@ -328,13 +314,13 @@ fun ImageArtistSearchSheet(
                                 if (showUrlBox) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         OutlinedTextField(
                                             value = urlInput,
                                             onValueChange = { urlInput = it },
-                                            placeholder = { Text("https://... 图片直链", fontSize = 12.sp) },
+                                            placeholder = { Text("https://... 图片直链", fontSize = RadarType.Caption) },
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -348,9 +334,9 @@ fun ImageArtistSearchSheet(
                                                 containerColor = RadarColors.Accent,
                                                 contentColor = RadarColors.OnAccent
                                             ),
-                                            shape = RoundedCornerShape(10.dp)
+                                            shape = RoundedCornerShape(RadarRadius.Small)
                                         ) {
-                                            Text("分析", fontSize = 12.5.sp)
+                                            Text("分析", fontSize = RadarType.Body)
                                         }
                                     }
                                 }
@@ -413,7 +399,7 @@ fun ImageArtistSearchSheet(
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                         ) {
                                             EngineStatusPill(
                                                 title = "Kaloscope 画风",
@@ -437,7 +423,7 @@ fun ImageArtistSearchSheet(
                                         if (state.enableSaucenao || state.enableAscii2d) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                             ) {
                                                 if (state.enableSaucenao) {
                                                     EngineStatusPill(
@@ -474,17 +460,17 @@ fun ImageArtistSearchSheet(
                         item {
                             Surface(
                                 color = RadarColors.RoseBg,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 border = BorderStroke(1.dp, RadarColors.RoseFg.copy(alpha = 0.25f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.Default.ErrorOutline, null, tint = RadarColors.RoseFg, modifier = Modifier.size(18.dp))
-                                    Text(state.error, color = RadarColors.RoseFg, fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text(state.error, color = RadarColors.RoseFg, fontSize = RadarType.Caption, lineHeight = 17.sp)
                                 }
                             }
                         }
@@ -518,7 +504,7 @@ fun ImageArtistSearchSheet(
                         item {
                             Surface(
                                 color = RadarColors.AccentBg,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 border = BorderStroke(1.dp, RadarColors.AccentBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -533,13 +519,13 @@ fun ImageArtistSearchSheet(
                                         Text(
                                             text = "相似画师结果 (${state.matches.size})",
                                             color = RadarColors.Ink,
-                                            fontSize = 13.5.sp,
+                                            fontSize = RadarType.Body,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = "按双引擎命中与 Kaloscope 画风相似度排序",
                                             color = RadarColors.Muted,
-                                            fontSize = 11.sp
+                                            fontSize = RadarType.Badge
                                         )
                                     }
                                     Button(
@@ -549,11 +535,11 @@ fun ImageArtistSearchSheet(
                                             contentColor = RadarColors.OnAccent
                                         ),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        shape = RoundedCornerShape(999.dp)
+                                        shape = RoundedCornerShape(RadarRadius.Pill)
                                     ) {
                                         Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("复制 Top-5 画师串", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.width(RadarSpacing.Xs))
+                                        Text("复制 Top-5 画师串", fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -565,7 +551,7 @@ fun ImageArtistSearchSheet(
                         item {
                             Surface(
                                 color = RadarColors.Card,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 border = BorderStroke(1.dp, RadarColors.Border),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -584,7 +570,7 @@ fun ImageArtistSearchSheet(
                                     Text(
                                         text = "双引擎正在分析画风并拉取画师代表作...",
                                         color = RadarColors.Muted,
-                                        fontSize = 12.5.sp
+                                        fontSize = RadarType.Body
                                     )
                                 }
                             }
@@ -606,7 +592,7 @@ fun ImageArtistSearchSheet(
                         )
                     }
 
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item { Spacer(Modifier.height(RadarSpacing.Lg)) }
                 }
             }
         }
@@ -633,7 +619,7 @@ private fun EngineStatusPill(
     }
     Surface(
         color = bg,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(RadarRadius.Small),
         modifier = modifier
     ) {
         Row(
@@ -659,7 +645,7 @@ private fun EngineStatusPill(
                 Text(
                     text = title,
                     color = RadarColors.Ink,
-                    fontSize = 11.sp,
+                    fontSize = RadarType.Badge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -670,7 +656,7 @@ private fun EngineStatusPill(
                         else -> successText ?: "已完成"
                     },
                     color = fg,
-                    fontSize = 10.sp,
+                    fontSize = RadarType.Badge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -687,13 +673,13 @@ private fun IqdbOriginStrip(
 ) {
     Surface(
         color = RadarColors.Card,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         border = BorderStroke(1.dp, RadarColors.Border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RadarBadge(
@@ -704,19 +690,19 @@ private fun IqdbOriginStrip(
                 Text(
                     text = "在 Danbooru 找到 ${posts.size} 篇视觉高度相似的入库图",
                     color = RadarColors.Muted,
-                    fontSize = 11.5.sp
+                    fontSize = RadarType.Caption
                 )
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
             ) {
                 posts.forEach { post ->
                     Surface(
                         color = RadarColors.Soft,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(RadarRadius.Small),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier
                             .width(148.dp)
@@ -727,7 +713,7 @@ private fun IqdbOriginStrip(
                                 }
                             }
                     ) {
-                        Column(modifier = Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(7.dp), verticalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)) {
                             Box {
                                 AsyncImage(
                                     model = post.previewUrl,
@@ -737,7 +723,7 @@ private fun IqdbOriginStrip(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(84.dp)
-                                        .clip(RoundedCornerShape(7.dp))
+                                        .clip(RoundedCornerShape(RadarRadius.Small))
                                 )
                                 RadarBadge(
                                     text = "${post.similarityPercent}%",
@@ -751,7 +737,7 @@ private fun IqdbOriginStrip(
                             Text(
                                 text = post.artistTags.firstOrNull()?.let { naiTagFormat.format(it) } ?: "Danbooru #${post.postId}",
                                 color = RadarColors.Ink,
-                                fontSize = 11.sp,
+                                fontSize = RadarType.Badge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -759,7 +745,7 @@ private fun IqdbOriginStrip(
                             Text(
                                 text = "Post #${post.postId} · 点击复制",
                                 color = RadarColors.Muted,
-                                fontSize = 10.sp,
+                                fontSize = RadarType.Badge,
                                 maxLines = 1
                             )
                         }
@@ -784,7 +770,7 @@ private fun ImageSearchArtistCard(
 
     Surface(
         color = RadarColors.Card,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         border = BorderStroke(
             1.dp,
             if (match.isDualHit) RadarColors.AccentBorder else RadarColors.Border
@@ -793,7 +779,7 @@ private fun ImageSearchArtistCard(
     ) {
         Column(
             modifier = Modifier.padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
         ) {
             // Artist Header Row
             Row(
@@ -814,7 +800,7 @@ private fun ImageSearchArtistCard(
                         Text(
                             text = match.artistTag,
                             color = RadarColors.Ink,
-                            fontSize = 14.5.sp,
+                            fontSize = RadarType.Subtitle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -895,7 +881,7 @@ private fun ImageSearchArtistCard(
                         contentColor = if (inStylePool) RadarColors.HumanFg else RadarColors.OnAccent
                     ),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(RadarRadius.Small),
                     modifier = Modifier.weight(1.2f)
                 ) {
                     Icon(
@@ -903,10 +889,10 @@ private fun ImageSearchArtistCard(
                         contentDescription = null,
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(RadarSpacing.Xs))
                     Text(
                         if (inStylePool) "已在画风池" else "收进画风池",
-                        fontSize = 12.sp,
+                        fontSize = RadarType.Caption,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -915,23 +901,23 @@ private fun ImageSearchArtistCard(
                 OutlinedButton(
                     onClick = { viewModel.deepDigFromImageArtist(match) },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(RadarRadius.Small),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Default.Explore, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(3.dp))
-                    Text("深挖关联", fontSize = 11.5.sp, maxLines = 1)
+                    Text("深挖关联", fontSize = RadarType.Caption, maxLines = 1)
                 }
 
                 if (!card.fromDanbooruReverse && card.user.id < 9_000_000_000L) {
                     OutlinedButton(
                         onClick = { viewModel.openArtistProfile(card.user) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(RadarRadius.Small)
                     ) {
                         Icon(Icons.Default.Person, null, Modifier.size(14.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("主页", fontSize = 11.5.sp, maxLines = 1)
+                        Text("主页", fontSize = RadarType.Caption, maxLines = 1)
                     }
                 } else {
                     IconButton(
@@ -955,13 +941,13 @@ private fun SauceOriginStrip(
 ) {
     Surface(
         color = RadarColors.Card,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         border = BorderStroke(1.dp, RadarColors.Border),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RadarBadge(
@@ -972,7 +958,7 @@ private fun SauceOriginStrip(
                 Text(
                     text = "SauceNAO / ASCII2D 命中 ${hits.size} 条来源（点击进主页或复制）",
                     color = RadarColors.Muted,
-                    fontSize = 11.sp,
+                    fontSize = RadarType.Badge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -981,12 +967,12 @@ private fun SauceOriginStrip(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
             ) {
                 hits.forEach { hit ->
                     Surface(
                         color = RadarColors.Soft,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(RadarRadius.Small),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier
                             .width(164.dp)
@@ -1006,7 +992,7 @@ private fun SauceOriginStrip(
                                 }
                             }
                     ) {
-                        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1027,7 +1013,7 @@ private fun SauceOriginStrip(
                                 text = hit.resolvedDanbooruTag?.let { naiTagFormat.format(it) }
                                     ?: hit.pixivUserName.ifBlank { hit.title.ifBlank { "原图命中" } },
                                 color = RadarColors.Ink,
-                                fontSize = 11.5.sp,
+                                fontSize = RadarType.Caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1039,7 +1025,7 @@ private fun SauceOriginStrip(
                                     else -> "外部来源"
                                 },
                                 color = RadarColors.Muted,
-                                fontSize = 10.sp,
+                                fontSize = RadarType.Badge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

@@ -11,6 +11,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class AppThemeMode(val label: String) {
@@ -60,7 +62,7 @@ private val EditorialIvoryPalette = RadarPalette(
     borderStrong = Color(0xFFD2C9B8),
     ink = Color(0xFF17171B),
     muted = Color(0xFF605D66),
-    dim = Color(0xFF96919B),
+    dim = Color(0xFF76717E),
     accent = Color(0xFF1D4E89),
     accentBg = Color(0x161D4E89),
     accentBorder = Color(0x451D4E89),
@@ -70,7 +72,7 @@ private val EditorialIvoryPalette = RadarPalette(
     aiBg = Color(0x166B46C1),
     roseFg = Color(0xFFC43B4B),
     roseBg = Color(0x16C43B4B),
-    amberFg = Color(0xFFB3620A),
+    amberFg = Color(0xFF9A5206),
     amberBg = Color(0x18B3620A),
     onAccent = Color(0xFFFFFFFF),
     heroStart = Color(0xFF1B2438),
@@ -91,7 +93,7 @@ private val ObsidianStudioPalette = RadarPalette(
     borderStrong = Color(0xFF3C4358),
     ink = Color(0xFFF3F1EC),
     muted = Color(0xFF9EA2B0),
-    dim = Color(0xFF676B7A),
+    dim = Color(0xFF8A8F9E),
     accent = Color(0xFF6EA8FE),
     accentBg = Color(0x246EA8FE),
     accentBorder = Color(0x556EA8FE),
@@ -108,6 +110,37 @@ private val ObsidianStudioPalette = RadarPalette(
     heroEnd = Color(0xFF253459),
     navBg = Color(0xF2171A23)
 )
+
+
+/** Design tokens: type scale (badge floor 11sp). */
+object RadarType {
+    val Display = 22.sp
+    val Title = 17.sp
+    val Subtitle = 15.sp
+    val Body = 13.5.sp
+    val Caption = 12.sp
+    val Badge = 11.sp
+}
+
+/** Design tokens: corner radius scale. */
+object RadarRadius {
+    val Small = 10.dp
+    val Medium = 14.dp
+    val Large = 20.dp
+    val Pill = 999.dp
+}
+
+/** Design tokens: 4dp spacing baseline; page margin 16, card padding 14, min touch target 48. */
+object RadarSpacing {
+    val Xs: Dp = 4.dp
+    val Sm: Dp = 8.dp
+    val Md: Dp = 12.dp
+    val Lg: Dp = 16.dp
+    val Xl: Dp = 20.dp
+    val Page: Dp = 16.dp
+    val Card: Dp = 14.dp
+    val TouchTarget: Dp = 48.dp
+}
 
 val LocalRadarPalette = staticCompositionLocalOf { EditorialIvoryPalette }
 
@@ -149,7 +182,7 @@ private val GalleryTypography = Typography(
         letterSpacing = (-0.4).sp
     ),
     titleLarge = TextStyle(
-        fontSize = 18.sp,
+        fontSize = 17.sp,
         lineHeight = 24.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.2).sp

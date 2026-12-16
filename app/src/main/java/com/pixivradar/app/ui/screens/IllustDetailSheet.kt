@@ -70,9 +70,13 @@ import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.IllustDetailUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun IllustDetailSheet(
@@ -110,75 +114,57 @@ fun IllustDetailSheet(
                 .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Compact Top Gallery Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭", tint = RadarColors.Ink)
+                SheetTopBar(
+                    title = currentIllust.title.ifBlank { "未命名作品" },
+                    subtitle = "${currentIllust.user.name} · 左右滑动切换作品",
+                    onDismiss = onDismiss,
+                    modifier = Modifier.padding(horizontal = RadarSpacing.Page, vertical = RadarSpacing.Sm),
+                    actions = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.illusts.size > 1) {
+                            RadarBadge(
+                                text = "${pagerState.currentPage + 1} / ${state.illusts.size}",
+                                fg = RadarColors.Accent,
+                                bg = RadarColors.AccentBg
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.searchSimilarArtistsFromIllust(currentIllust) },
+                            modifier = Modifier.size(RadarSpacing.TouchTarget)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ImageSearch,
+                                contentDescription = "以图找相似画风",
+                                tint = RadarColors.Accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.toggleBookmarkIllust(currentIllust) },
+                            modifier = Modifier.size(RadarSpacing.TouchTarget)
+                        ) {
+                            Icon(
+                                imageVector = if (currentIllust.isBookmarked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (currentIllust.isBookmarked) "已收藏，点击取消" else "收藏",
+                                tint = if (currentIllust.isBookmarked) RadarColors.RoseFg else RadarColors.Ink,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.downloadIllustOriginal(currentIllust) },
+                            enabled = !state.downloading,
+                            modifier = Modifier.size(RadarSpacing.TouchTarget)
+                        ) {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = "保存原图",
+                                tint = RadarColors.Ink,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                        Text(
-                            text = currentIllust.title.ifBlank { "未命名作品" },
-                            color = RadarColors.Ink,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${currentIllust.user.name} · 左右滑动切换作品",
-                            color = RadarColors.Muted,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (state.illusts.size > 1) {
-                        RadarBadge(
-                            text = "${pagerState.currentPage + 1} / ${state.illusts.size}",
-                            fg = RadarColors.Accent,
-                            bg = RadarColors.AccentBg
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.searchSimilarArtistsFromIllust(currentIllust) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ImageSearch,
-                            contentDescription = "以图找相似画风",
-                            tint = RadarColors.Accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.toggleBookmarkIllust(currentIllust) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (currentIllust.isBookmarked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "收藏",
-                            tint = if (currentIllust.isBookmarked) RadarColors.RoseFg else RadarColors.Ink,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.downloadIllustOriginal(currentIllust) },
-                        enabled = !state.downloading,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = "保存原图",
-                            tint = RadarColors.Ink,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                )
 
                 // Main Scrollable Content: Pager Image Stage + 3-Tab Detail Panel
                 Column(
@@ -205,7 +191,7 @@ fun IllustDetailSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                     ) {
                         RadarFilterChip(
                             label = "作品简介",
@@ -237,7 +223,7 @@ fun IllustDetailSheet(
                                 // Artwork Info & Caption
                                 Surface(
                                     color = RadarColors.Card,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(RadarRadius.Medium),
                                     border = BorderStroke(1.dp, RadarColors.Border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -248,7 +234,7 @@ fun IllustDetailSheet(
                                         Text(
                                             text = currentIllust.title.ifBlank { "未命名作品" },
                                             color = RadarColors.Ink,
-                                            fontSize = 15.sp,
+                                            fontSize = RadarType.Subtitle,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
@@ -262,7 +248,7 @@ fun IllustDetailSheet(
                                                 }
                                             },
                                             color = RadarColors.Muted,
-                                            fontSize = 11.5.sp
+                                            fontSize = RadarType.Caption
                                         )
                                         val cleanCaption = remember(currentIllust.caption) {
                                             cleanPixivHtml(currentIllust.caption)
@@ -271,14 +257,14 @@ fun IllustDetailSheet(
                                             Text(
                                                 text = cleanCaption,
                                                 color = RadarColors.Ink,
-                                                fontSize = 12.5.sp,
+                                                fontSize = RadarType.Body,
                                                 lineHeight = 18.sp
                                             )
                                         } else {
                                             Text(
                                                 text = "作者未填写作品简介",
                                                 color = RadarColors.Dim,
-                                                fontSize = 12.sp
+                                                fontSize = RadarType.Caption
                                             )
                                         }
                                     }
@@ -311,7 +297,7 @@ fun IllustDetailSheet(
                                 // Quick Action Row
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                 ) {
                                     Button(
                                         onClick = { viewModel.toggleBookmarkIllust(currentIllust) },
@@ -320,24 +306,24 @@ fun IllustDetailSheet(
                                             contentColor = RadarColors.OnAccent
                                         ),
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(RadarRadius.Small)
                                     ) {
-                                        Text(if (currentIllust.isBookmarked) "已收藏" else "收藏作品", fontSize = 12.5.sp)
+                                        Text(if (currentIllust.isBookmarked) "已收藏" else "收藏作品", fontSize = RadarType.Body)
                                     }
                                     OutlinedButton(
                                         onClick = { viewModel.downloadIllustOriginal(currentIllust) },
                                         enabled = !state.downloading,
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(RadarRadius.Small)
                                     ) {
-                                        Text(if (state.downloading) "下载中..." else "保存原图", fontSize = 12.5.sp)
+                                        Text(if (state.downloading) "下载中..." else "保存原图", fontSize = RadarType.Body)
                                     }
                                     OutlinedButton(
                                         onClick = {
                                             viewModel.shareToExternalApp("https://www.pixiv.net/artworks/${currentIllust.id}")
                                         },
                                         modifier = Modifier.weight(0.75f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(RadarRadius.Small)
                                     ) {
                                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                     }
@@ -352,7 +338,7 @@ fun IllustDetailSheet(
 
                                 Surface(
                                     color = RadarColors.Card,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(RadarRadius.Medium),
                                     border = BorderStroke(1.dp, RadarColors.Border),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -371,7 +357,7 @@ fun IllustDetailSheet(
                                                 Text(
                                                     artistUser.name,
                                                     color = RadarColors.Ink,
-                                                    fontSize = 15.sp,
+                                                    fontSize = RadarType.Subtitle,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 Text(
@@ -382,7 +368,7 @@ fun IllustDetailSheet(
                                                         }
                                                     },
                                                     color = RadarColors.Muted,
-                                                    fontSize = 11.5.sp
+                                                    fontSize = RadarType.Caption
                                                 )
                                             }
                                         }
@@ -391,7 +377,7 @@ fun IllustDetailSheet(
                                         Text(
                                             text = if (bio.isNotBlank()) bio else "该画师暂未填写个人简介",
                                             color = if (bio.isNotBlank()) RadarColors.Ink else RadarColors.Dim,
-                                            fontSize = 12.5.sp,
+                                            fontSize = RadarType.Body,
                                             lineHeight = 18.sp
                                         )
 
@@ -402,13 +388,13 @@ fun IllustDetailSheet(
                                                     profile?.webpage?.takeIf { it.isNotBlank() }
                                                 ).joinToString("  ·  "),
                                                 color = RadarColors.Accent,
-                                                fontSize = 11.5.sp
+                                                fontSize = RadarType.Caption
                                             )
                                         }
 
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                         ) {
                                             Button(
                                                 onClick = { viewModel.toggleFollowArtist(artistUser, artistUser.isFollowed) },
@@ -417,9 +403,9 @@ fun IllustDetailSheet(
                                                     contentColor = RadarColors.OnAccent
                                                 ),
                                                 modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(10.dp)
+                                                shape = RoundedCornerShape(RadarRadius.Small)
                                             ) {
-                                                Text(if (artistUser.isFollowed) "已关注" else "+ 关注画师", fontSize = 12.sp)
+                                                Text(if (artistUser.isFollowed) "已关注" else "+ 关注画师", fontSize = RadarType.Caption)
                                             }
                                             OutlinedButton(
                                                 onClick = {
@@ -430,9 +416,9 @@ fun IllustDetailSheet(
                                                     )
                                                 },
                                                 modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(10.dp)
+                                                shape = RoundedCornerShape(RadarRadius.Small)
                                             ) {
-                                                Text(if (inPool) "移出画风池" else "收入画风池", fontSize = 12.sp)
+                                                Text(if (inPool) "移出画风池" else "收入画风池", fontSize = RadarType.Caption)
                                             }
                                             OutlinedButton(
                                                 onClick = {
@@ -440,9 +426,9 @@ fun IllustDetailSheet(
                                                     if (artistUser.id > 0L) viewModel.openArtistProfile(artistUser)
                                                 },
                                                 modifier = Modifier.weight(0.95f),
-                                                shape = RoundedCornerShape(10.dp)
+                                                shape = RoundedCornerShape(RadarRadius.Small)
                                             ) {
-                                                Text("完整主页", fontSize = 12.sp)
+                                                Text("完整主页", fontSize = RadarType.Caption)
                                             }
                                         }
                                     }
@@ -464,18 +450,18 @@ fun IllustDetailSheet(
                                     Text(
                                         text = "评论加载失败：${state.commentsError}",
                                         color = RadarColors.DangerFg,
-                                        fontSize = 12.sp
+                                        fontSize = RadarType.Caption
                                     )
                                 } else if (state.comments.isEmpty()) {
                                     Surface(
                                         color = RadarColors.Soft,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(RadarRadius.Medium),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = "暂无评论，在下方输入框发一条留言吧~",
                                             color = RadarColors.Muted,
-                                            fontSize = 12.5.sp,
+                                            fontSize = RadarType.Body,
                                             modifier = Modifier.padding(14.dp)
                                         )
                                     }
@@ -483,7 +469,7 @@ fun IllustDetailSheet(
                                     state.comments.forEach { c ->
                                         Surface(
                                             color = RadarColors.Card,
-                                            shape = RoundedCornerShape(14.dp),
+                                            shape = RoundedCornerShape(RadarRadius.Medium),
                                             border = BorderStroke(1.dp, RadarColors.Border),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -496,7 +482,7 @@ fun IllustDetailSheet(
                                                     imageLoader = viewModel.imageLoader,
                                                     size = 32.dp
                                                 )
-                                                Spacer(Modifier.width(8.dp))
+                                                Spacer(Modifier.width(RadarSpacing.Sm))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
@@ -505,7 +491,7 @@ fun IllustDetailSheet(
                                                         Text(
                                                             text = c.user.name,
                                                             color = RadarColors.Ink,
-                                                            fontSize = 12.5.sp,
+                                                            fontSize = RadarType.Body,
                                                             fontWeight = FontWeight.SemiBold,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
@@ -514,14 +500,14 @@ fun IllustDetailSheet(
                                                         Text(
                                                             text = c.date.take(10),
                                                             color = RadarColors.Dim,
-                                                            fontSize = 10.5.sp
+                                                            fontSize = RadarType.Badge
                                                         )
                                                     }
                                                     Spacer(Modifier.height(3.dp))
                                                     Text(
                                                         text = c.comment,
                                                         color = RadarColors.Ink,
-                                                        fontSize = 12.5.sp,
+                                                        fontSize = RadarType.Body,
                                                         lineHeight = 17.5.sp
                                                     )
                                                 }
@@ -532,7 +518,7 @@ fun IllustDetailSheet(
                             }
                         }
 
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(RadarSpacing.Lg))
                     }
                 }
 
@@ -548,14 +534,14 @@ fun IllustDetailSheet(
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                         ) {
                             OutlinedTextField(
                                 value = commentDraft,
                                 onValueChange = { commentDraft = it },
-                                placeholder = { Text("发表评论或和大家交流画风...", fontSize = 12.5.sp) },
+                                placeholder = { Text("发表评论或和大家交流画风...", fontSize = RadarType.Body) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
@@ -605,7 +591,7 @@ private fun ArtworkViewerPage(
                 .fillMaxWidth()
                 .heightIn(min = 260.dp, max = 460.dp)
                 .padding(horizontal = 10.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(RadarRadius.Medium))
                 .background(RadarColors.Soft)
                 .pointerInput(illust.id, subPage) {
                     detectTapGestures(
@@ -633,7 +619,7 @@ private fun ArtworkViewerPage(
             if (zoomScale > 1.1f) {
                 Surface(
                     color = Color(0xBB111318),
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(RadarRadius.Pill),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp)
@@ -642,7 +628,7 @@ private fun ArtworkViewerPage(
                     Text(
                         text = "${String.format("%.1f", zoomScale)}x · 双击还原",
                         color = Color.White,
-                        fontSize = 10.5.sp,
+                        fontSize = RadarType.Badge,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -651,7 +637,7 @@ private fun ArtworkViewerPage(
 
         // Multi-page selector strip (1P, 2P, 3P...)
         if (pageUrls.size > 1) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(RadarSpacing.Sm))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

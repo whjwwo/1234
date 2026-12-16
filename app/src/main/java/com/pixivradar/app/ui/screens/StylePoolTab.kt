@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pixivradar.app.data.StylePoolArtistEntity
@@ -68,6 +74,9 @@ import com.pixivradar.app.ui.components.NeuralStyleGraph
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun StylePoolTab(viewModel: RadarViewModel) {
@@ -103,21 +112,21 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                         Text(
                             text = if (viewMode == "GRAPH") "画风神经网络" else "画风情绪板",
                             color = RadarColors.Ink,
-                            fontSize = 22.sp,
+                            fontSize = RadarType.Display,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.4).sp
                         )
                         Text(
                             text = "复制格式：${radarUi.naiTagFormat.label}",
                             color = RadarColors.Muted,
-                            fontSize = 11.5.sp
+                            fontSize = RadarType.Caption
                         )
                     }
 
                     // Segmented Switch: Neural Graph vs Moodboard
                     Surface(
                         color = RadarColors.Soft,
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(RadarRadius.Pill),
                         border = BorderStroke(1.dp, RadarColors.Border)
                     ) {
                         Row(modifier = Modifier.padding(3.dp)) {
@@ -164,13 +173,23 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                         .fillMaxSize()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    EmptyPlaceholderCard(
-                        icon = Icons.Default.AutoAwesome,
-                        title = "画风池还是空的",
-                        subtitle = "在雷达页遇到喜欢的画师时，点「收池+复制」即可把画师节点与风格突触自动织入你的大脑星图。",
-                        primaryActionLabel = "去雷达页逛逛",
-                        onPrimaryAction = { viewModel.selectTab(0) }
-                    )
+                    if (items.isEmpty()) {
+                        EmptyPlaceholderCard(
+                            icon = Icons.Default.AutoAwesome,
+                            title = "画风池还是空的",
+                            subtitle = "在雷达页遇到喜欢的画师时，点「收池+复制」即可把画师节点与风格突触自动织入你的大脑星图。",
+                            primaryActionLabel = "去雷达页逛逛",
+                            onPrimaryAction = { viewModel.selectTab(0) }
+                        )
+                    } else {
+                        EmptyPlaceholderCard(
+                            icon = Icons.Default.Search,
+                            title = "该状态下暂无画师",
+                            subtitle = "画风池里有 ${items.size} 位画师，但当前筛选下没有。切回「全部」查看。",
+                            primaryActionLabel = "查看全部",
+                            onPrimaryAction = { filterStatus = "ALL" }
+                        )
+                    }
                 }
             } else if (viewMode == "GRAPH") {
                 NeuralStyleGraph(
@@ -216,7 +235,7 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(RadarSpacing.Md)
                 ) {
                     items(filtered, key = { it.userId }) { item ->
                         MoodboardStyleCard(
@@ -250,9 +269,9 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                 onClick = { viewModel.copyAllKeepStylePoolPrompt() },
                 containerColor = RadarColors.Accent,
                 contentColor = RadarColors.OnAccent,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RadarRadius.Medium),
                 icon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                text = { Text("复制全部 KEEP ($keepCount)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
+                text = { Text("复制全部 KEEP ($keepCount)", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp)
@@ -281,14 +300,14 @@ private fun StyleViewTogglePill(
 ) {
     Surface(
         color = if (selected) RadarColors.Card else Color.Transparent,
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(RadarRadius.Pill),
         shadowElevation = if (selected) 1.dp else 0.dp,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier.heightIn(min = RadarSpacing.TouchTarget).semantics { role = Role.Tab; this.selected = selected; contentDescription = label }.clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)
         ) {
             Icon(
                 imageVector = icon,
@@ -299,7 +318,7 @@ private fun StyleViewTogglePill(
             Text(
                 text = label,
                 color = if (selected) RadarColors.Ink else RadarColors.Muted,
-                fontSize = 11.5.sp,
+                fontSize = RadarType.Caption,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
         }
@@ -319,7 +338,7 @@ private fun MoodboardStyleCard(
 ) {
     Surface(
         color = RadarColors.Card,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(RadarRadius.Medium),
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, RadarColors.Border),
         modifier = Modifier.fillMaxWidth()
@@ -330,7 +349,7 @@ private fun MoodboardStyleCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.95f)
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                    .clip(RoundedCornerShape(topStart = RadarRadius.Medium, topEnd = RadarRadius.Medium))
                     .background(RadarColors.Soft)
                     .clickable(onClick = onOpenArtist)
             ) {
@@ -362,7 +381,7 @@ private fun MoodboardStyleCard(
                 Text(
                     text = item.name,
                     color = RadarColors.Ink,
-                    fontSize = 14.sp,
+                    fontSize = RadarType.Body,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -377,13 +396,13 @@ private fun MoodboardStyleCard(
                 } else {
                     OutlinedButton(
                         onClick = onLookupBooru,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(RadarRadius.Small),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("匹配 Booru", fontSize = 11.5.sp)
+                        Spacer(Modifier.width(RadarSpacing.Xs))
+                        Text("匹配 Booru", fontSize = RadarType.Caption)
                     }
                 }
 
@@ -391,7 +410,7 @@ private fun MoodboardStyleCard(
                     Text(
                         text = item.styleNote,
                         color = RadarColors.Muted,
-                        fontSize = 11.sp,
+                        fontSize = RadarType.Badge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -401,10 +420,10 @@ private fun MoodboardStyleCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(RadarSpacing.TouchTarget)) {
                         Icon(Icons.Default.Edit, contentDescription = "编辑", tint = RadarColors.Muted, modifier = Modifier.size(16.dp))
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(RadarSpacing.TouchTarget)) {
                         Icon(Icons.Default.Delete, contentDescription = "删除", tint = RadarColors.DangerFg, modifier = Modifier.size(16.dp))
                     }
                 }

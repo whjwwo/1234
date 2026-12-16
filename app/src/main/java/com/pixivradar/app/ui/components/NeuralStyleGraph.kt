@@ -59,6 +59,9 @@ import coil.ImageLoader
 import com.pixivradar.app.data.StylePoolArtistEntity
 import com.pixivradar.app.pixiv.NaiTagFormat
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -160,7 +163,7 @@ fun NeuralStyleGraph(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(RadarRadius.Large))
             .background(canvasBg)
     ) {
         Canvas(
@@ -337,7 +340,7 @@ fun NeuralStyleGraph(
         // Top-left Legend Pill
         Surface(
             color = RadarColors.Card.copy(alpha = 0.88f),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(RadarRadius.Pill),
             border = BorderStroke(1.dp, RadarColors.Border),
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -346,12 +349,12 @@ fun NeuralStyleGraph(
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
             ) {
                 Text(
                     text = "● 画师  ◎ 风格中枢 · 双指缩放 / 点节点聚焦",
                     color = RadarColors.Muted,
-                    fontSize = 10.5.sp,
+                    fontSize = RadarType.Badge,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -360,7 +363,7 @@ fun NeuralStyleGraph(
         // Top-right Reset View Button
         Surface(
             color = RadarColors.Card.copy(alpha = 0.90f),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(RadarRadius.Medium),
             border = BorderStroke(1.dp, RadarColors.Border),
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -385,7 +388,7 @@ fun NeuralStyleGraph(
         selectedNode?.let { node ->
             Surface(
                 color = RadarColors.Card,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(RadarRadius.Large),
                 shadowElevation = 6.dp,
                 border = BorderStroke(1.dp, RadarColors.AccentBorder),
                 modifier = Modifier
@@ -428,7 +431,7 @@ fun NeuralStyleGraph(
                                     Text(
                                         text = ent.name,
                                         color = RadarColors.Ink,
-                                        fontSize = 15.sp,
+                                        fontSize = RadarType.Subtitle,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -437,12 +440,12 @@ fun NeuralStyleGraph(
                                     Text(
                                         text = if (conceptSummary.isNotBlank()) conceptSummary else ent.status,
                                         color = RadarColors.Muted,
-                                        fontSize = 11.5.sp,
+                                        fontSize = RadarType.Caption,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(onClick = { selectedNodeId = null }, modifier = Modifier.size(28.dp)) {
+                                IconButton(onClick = { selectedNodeId = null }, modifier = Modifier.size(RadarSpacing.TouchTarget)) {
                                     Icon(Icons.Default.Close, contentDescription = "关闭", tint = RadarColors.Muted, modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -457,18 +460,18 @@ fun NeuralStyleGraph(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                             ) {
                                 if (ent.suggestedTag.isBlank()) {
                                     OutlinedButton(
                                         onClick = { onLookupBooru(ent) },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(RadarRadius.Medium),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("查 Tag", fontSize = 12.sp)
+                                        Spacer(Modifier.width(RadarSpacing.Xs))
+                                        Text("查 Tag", fontSize = RadarType.Caption)
                                     }
                                 } else {
                                     Button(
@@ -477,26 +480,26 @@ fun NeuralStyleGraph(
                                             containerColor = RadarColors.Accent,
                                             contentColor = RadarColors.OnAccent
                                         ),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(RadarRadius.Medium),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier.weight(1.3f)
                                     ) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("复制星团混搭 (${clusterTags.size})", fontSize = 12.sp, maxLines = 1)
+                                        Spacer(Modifier.width(RadarSpacing.Xs))
+                                        Text("复制星团混搭 (${clusterTags.size})", fontSize = RadarType.Caption, maxLines = 1)
                                     }
                                 }
 
                                 if (ent.userId > 0L && ent.userId < 9_000_000_000L) {
                                     OutlinedButton(
                                         onClick = { onPinSeed(ent) },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(RadarRadius.Medium),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier.weight(0.95f)
                                     ) {
                                         Icon(Icons.Default.Hub, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("2-Hop 深挖", fontSize = 12.sp, maxLines = 1)
+                                        Spacer(Modifier.width(RadarSpacing.Xs))
+                                        Text("2-Hop 深挖", fontSize = RadarType.Caption, maxLines = 1)
                                     }
                                 }
                             }
@@ -520,7 +523,7 @@ fun NeuralStyleGraph(
                             ) {
                                 Surface(
                                     color = RadarColors.AccentBg,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(RadarRadius.Medium),
                                     modifier = Modifier.size(38.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -532,16 +535,16 @@ fun NeuralStyleGraph(
                                     Text(
                                         text = "风格中枢 · #${node.label}",
                                         color = RadarColors.Ink,
-                                        fontSize = 15.sp,
+                                        fontSize = RadarType.Subtitle,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = "连接了 ${connectedArtists.size} 位画风池画师（${validTags.size} 位已有 NAI Tag）",
                                         color = RadarColors.Muted,
-                                        fontSize = 11.5.sp
+                                        fontSize = RadarType.Caption
                                     )
                                 }
-                                IconButton(onClick = { selectedNodeId = null }, modifier = Modifier.size(28.dp)) {
+                                IconButton(onClick = { selectedNodeId = null }, modifier = Modifier.size(RadarSpacing.TouchTarget)) {
                                     Icon(Icons.Default.Close, contentDescription = "关闭", tint = RadarColors.Muted, modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -552,12 +555,12 @@ fun NeuralStyleGraph(
                                     containerColor = RadarColors.Accent,
                                     contentColor = RadarColors.OnAccent
                                 ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(RadarRadius.Medium),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("一键复制该星团 NAI 混搭串 (${validTags.size})", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("一键复制该星团 NAI 混搭串 (${validTags.size})", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

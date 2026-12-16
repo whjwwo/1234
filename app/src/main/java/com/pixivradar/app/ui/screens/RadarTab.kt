@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,6 +85,9 @@ import com.pixivradar.app.ui.components.NaiAvailabilityBadge
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.theme.RadarColors
+import com.pixivradar.app.ui.theme.RadarRadius
+import com.pixivradar.app.ui.theme.RadarSpacing
+import com.pixivradar.app.ui.theme.RadarType
 
 @Composable
 fun RadarTab(
@@ -110,7 +114,7 @@ fun RadarTab(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)
+                .padding(start = RadarSpacing.Page, end = RadarSpacing.Page, top = RadarSpacing.Sm, bottom = RadarSpacing.Xs)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -121,14 +125,14 @@ fun RadarTab(
                     Text(
                         text = "PixivRadar",
                         color = RadarColors.Ink,
-                        fontSize = 22.sp,
+                        fontSize = RadarType.Display,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.4).sp
                     )
                     Text(
                         text = "已滤除 $seenCount 位已看 · $importedNaiCount 个 NAI 黑名单",
                         color = RadarColors.Muted,
-                        fontSize = 11.5.sp
+                        fontSize = RadarType.Caption
                     )
                 }
                 Row(
@@ -138,7 +142,7 @@ fun RadarTab(
                     OutlinedButton(
                         onClick = { viewModel.openImageArtistSearch() },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(RadarRadius.Pill),
                         border = BorderStroke(1.dp, RadarColors.AccentBorder)
                     ) {
                         Icon(
@@ -147,8 +151,8 @@ fun RadarTab(
                             tint = RadarColors.Accent,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text("寻师", color = RadarColors.Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.width(RadarSpacing.Xs))
+                        Text("寻师", color = RadarColors.Accent, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Button(
                         onClick = {
@@ -161,7 +165,7 @@ fun RadarTab(
                         contentColor = RadarColors.OnAccent
                     ),
                     contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
-                    shape = RoundedCornerShape(999.dp)
+                    shape = RoundedCornerShape(RadarRadius.Pill)
                 ) {
                     if (ui.loading) {
                         CircularProgressIndicator(
@@ -173,19 +177,19 @@ fun RadarTab(
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                     Spacer(Modifier.width(5.dp))
-                    Text("换一批", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("换一批", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RadarSpacing.Md))
 
             // Single-row clean Mode Strip with icons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
             ) {
                 DiscoveryMode.entries.forEach { mode ->
                     RadarFilterChip(
@@ -197,7 +201,7 @@ fun RadarTab(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(RadarSpacing.Sm))
 
             // Progressive disclosure filter summary bar (or Danbooru reverse controls)
             if (ui.mode == DiscoveryMode.DANBOORU_REVERSE) {
@@ -212,14 +216,15 @@ fun RadarTab(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                 ) {
                     Surface(
                         color = RadarColors.Card,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         border = BorderStroke(1.dp, RadarColors.Border),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = RadarSpacing.TouchTarget)
                             .clickable { showFilterSheet = true }
                     ) {
                         Row(
@@ -236,7 +241,7 @@ fun RadarTab(
                             Text(
                                 text = buildFilterSummary(ui),
                                 color = RadarColors.Ink,
-                                fontSize = 12.sp,
+                                fontSize = RadarType.Caption,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -248,17 +253,17 @@ fun RadarTab(
                     // Quick 1-tap toggle for NAI Ready
                     Surface(
                         color = if (ui.onlyNaiAvailable) RadarColors.HumanBg else RadarColors.Card,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         border = BorderStroke(
                             1.dp,
                             if (ui.onlyNaiAvailable) RadarColors.HumanFg.copy(alpha = 0.45f) else RadarColors.Border
                         ),
-                        modifier = Modifier.clickable { viewModel.toggleOnlyNaiAvailable() }
+                        modifier = Modifier.heightIn(min = RadarSpacing.TouchTarget).clickable { viewModel.toggleOnlyNaiAvailable() }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Xs)
                         ) {
                             Icon(
                                 Icons.Default.Verified,
@@ -269,7 +274,7 @@ fun RadarTab(
                             Text(
                                 text = "仅NAI稳出",
                                 color = if (ui.onlyNaiAvailable) RadarColors.HumanFg else RadarColors.Muted,
-                                fontSize = 12.sp,
+                                fontSize = RadarType.Caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
@@ -280,10 +285,10 @@ fun RadarTab(
 
             // Pinned 2-Hop Seed Banner
             ui.pinnedSeedArtist?.let { seed ->
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(RadarSpacing.Sm))
                 Surface(
                     color = RadarColors.AccentBg,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     border = BorderStroke(1.dp, RadarColors.AccentBorder)
                 ) {
                     Row(
@@ -302,7 +307,7 @@ fun RadarTab(
                         Text(
                             text = "2-Hop 深挖种子：${seed.name}",
                             color = RadarColors.Accent,
-                            fontSize = 12.sp,
+                            fontSize = RadarType.Caption,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -328,20 +333,20 @@ fun RadarTab(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = RadarSpacing.Page, end = RadarSpacing.Page, top = RadarSpacing.Xs, bottom = RadarSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Md)
         ) {
             if (ui.error != null) {
                 item {
                     Surface(
                         color = RadarColors.DangerBg,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = ui.error ?: "",
                             color = RadarColors.DangerFg,
-                            fontSize = 13.sp,
+                            fontSize = RadarType.Body,
                             modifier = Modifier.padding(14.dp)
                         )
                     }
@@ -435,13 +440,13 @@ private fun RadarFilterBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(RadarSpacing.Lg)
         ) {
-            Text("雷达筛选策略", color = RadarColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("雷达筛选策略", color = RadarColors.Ink, fontSize = RadarType.Title, fontWeight = FontWeight.Bold)
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("画师类型", color = RadarColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
+                Text("画师类型", color = RadarColors.Muted, fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                     CreatorTypeFilter.entries.forEach { cf ->
                         RadarFilterChip(
                             label = cf.label,
@@ -452,9 +457,9 @@ private fun RadarFilterBottomSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("小众程度（反热门偏置）", color = RadarColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
+                Text("小众程度（反热门偏置）", color = RadarColors.Muted, fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
                     NicheLevel.entries.forEach { nl ->
                         RadarFilterChip(
                             label = nl.label,
@@ -465,11 +470,11 @@ private fun RadarFilterBottomSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("去重与可用性", color = RadarColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
+                Text("去重与可用性", color = RadarColors.Muted, fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                 ) {
                     RadarFilterChip(
                         label = "排除已关注",
@@ -498,12 +503,12 @@ private fun RadarFilterBottomSheet(
                     containerColor = RadarColors.Accent,
                     contentColor = RadarColors.OnAccent
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(RadarRadius.Medium),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 20.dp)
             ) {
-                Text("应用并换一批", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("应用并换一批", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -517,7 +522,7 @@ private fun DanbooruReverseControls(
     onStyleTagChange: (String) -> Unit,
     onSearch: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -535,15 +540,15 @@ private fun DanbooruReverseControls(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
         ) {
             OutlinedTextField(
                 value = styleTag,
                 onValueChange = onStyleTagChange,
-                placeholder = { Text("画风词，如 watercolor / painterly", fontSize = 12.5.sp) },
+                placeholder = { Text("画风词，如 watercolor / painterly", fontSize = RadarType.Body) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(RadarRadius.Medium)
             )
             Button(
                 onClick = onSearch,
@@ -551,10 +556,10 @@ private fun DanbooruReverseControls(
                     containerColor = RadarColors.Accent,
                     contentColor = RadarColors.OnAccent
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(RadarRadius.Medium),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Text("筛选", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("筛选", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -576,7 +581,7 @@ private fun GalleryArtistCard(
 ) {
     Surface(
         color = RadarColors.Card,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(RadarRadius.Large),
         shadowElevation = 1.dp,
         border = BorderStroke(1.dp, RadarColors.Border),
         modifier = Modifier.fillMaxWidth()
@@ -600,7 +605,7 @@ private fun GalleryArtistCard(
                         Text(
                             text = card.user.name.ifBlank { card.danbooruTag ?: "未知画师" },
                             color = RadarColors.Ink,
-                            fontSize = 15.5.sp,
+                            fontSize = RadarType.Subtitle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -624,14 +629,14 @@ private fun GalleryArtistCard(
                             if (card.avgBookmarks > 0) append(" · 均赞 ${card.avgBookmarks}")
                         },
                         color = RadarColors.Muted,
-                        fontSize = 11.5.sp,
+                        fontSize = RadarType.Caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(RadarSpacing.Md))
 
             // Editorial Asymmetric Bento Collage with floating Glass NAI Badge
             if (card.sampleIllusts.isNotEmpty()) {
@@ -676,14 +681,14 @@ private fun GalleryArtistCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                 ) {
                     MonoTagCopyChip(
                         formattedTag = naiTagFormat.format(card.danbooruTag),
                         onClick = { onCopyTag(card.danbooruTag) },
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (card.affinityScore >= 2) {
+                    if (card.affinityScore >= 2 && card.memoryMatchPercent == 0) {
                         RadarBadge(
                             text = "共鸣 ×${card.affinityScore}",
                             fg = RadarColors.AmberFg,
@@ -716,7 +721,7 @@ private fun GalleryArtistCard(
                             bg = if (card.memoryMatchPercent >= 65) RadarColors.HumanBg else RadarColors.AccentBg
                         )
                     }
-                    if (card.naiPurityScore < 0.80f) {
+                    if (card.naiPurityScore < 0.80f && card.memoryMatchPercent == 0) {
                         RadarBadge(
                             text = "含漫画/草图",
                             fg = RadarColors.AmberFg,
@@ -730,24 +735,24 @@ private fun GalleryArtistCard(
             // Clean Tactile Action Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     color = RadarColors.Soft,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(RadarRadius.Medium),
                     modifier = Modifier
                         .weight(0.9f)
                         .clickable(onClick = onSkip)
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 9.dp),
+                        modifier = Modifier.heightIn(min = RadarSpacing.TouchTarget).padding(vertical = RadarSpacing.Md),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.SkipNext, contentDescription = null, tint = RadarColors.Ink, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("跳过", color = RadarColors.Ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text("跳过", color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
 
@@ -757,9 +762,9 @@ private fun GalleryArtistCard(
                         containerColor = RadarColors.Accent,
                         contentColor = RadarColors.OnAccent
                     ),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                    modifier = Modifier.weight(1.5f)
+                    shape = RoundedCornerShape(RadarRadius.Medium),
+                    contentPadding = PaddingValues(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Md),
+                    modifier = Modifier.weight(1.7f).heightIn(min = RadarSpacing.TouchTarget)
                 ) {
                     Icon(
                         if (card.danbooruTag.isNullOrBlank()) Icons.Default.AutoAwesome else Icons.Default.ContentCopy,
@@ -767,32 +772,32 @@ private fun GalleryArtistCard(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(5.dp))
-                    Text("收池+复制", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text("收池+复制", fontSize = RadarType.Subtitle, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 if (card.user.id > 0L) {
                     Surface(
                         color = RadarColors.AccentBg,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RadarRadius.Medium),
                         modifier = Modifier
                             .weight(0.95f)
                             .clickable(onClick = onPinSeed)
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 9.dp),
+                            modifier = Modifier.heightIn(min = RadarSpacing.TouchTarget).padding(vertical = RadarSpacing.Md),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.Hub, contentDescription = null, tint = RadarColors.Accent, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text("深挖", color = RadarColors.Accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("深挖", color = RadarColors.Accent, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
 
                 IconButton(
                     onClick = onMute,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(RadarSpacing.TouchTarget)
                 ) {
                     Icon(
                         Icons.Default.Block,
