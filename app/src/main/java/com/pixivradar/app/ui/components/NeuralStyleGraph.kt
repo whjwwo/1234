@@ -463,27 +463,21 @@ fun NeuralStyleGraph(
                                 horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                             ) {
                                 if (ent.suggestedTag.isBlank()) {
-                                    OutlinedButton(
-                                        onClick = { onLookupBooru(ent) },
-                                        shape = RoundedCornerShape(RadarRadius.Medium),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
+                                    CapsuleButton(
+onClick = { onLookupBooru(ent) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(RadarSpacing.Xs))
                                         Text("查 Tag", fontSize = RadarType.Caption)
                                     }
                                 } else {
-                                    Button(
-                                        onClick = { onCopyClusterPrompt(clusterTags) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = RadarColors.Accent,
-                                            contentColor = RadarColors.OnAccent
-                                        ),
-                                        shape = RoundedCornerShape(RadarRadius.Medium),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier.weight(1.3f)
-                                    ) {
+                                    CapsuleButton(
+onClick = { onCopyClusterPrompt(clusterTags) },
+modifier = Modifier.weight(1.3f),
+style = CapsuleStyle.PRIMARY
+) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(RadarSpacing.Xs))
                                         Text("复制星团混搭 (${clusterTags.size})", fontSize = RadarType.Caption, maxLines = 1)
@@ -491,12 +485,11 @@ fun NeuralStyleGraph(
                                 }
 
                                 if (ent.userId > 0L && ent.userId < 9_000_000_000L) {
-                                    OutlinedButton(
-                                        onClick = { onPinSeed(ent) },
-                                        shape = RoundedCornerShape(RadarRadius.Medium),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier.weight(0.95f)
-                                    ) {
+                                    CapsuleButton(
+onClick = { onPinSeed(ent) },
+modifier = Modifier.weight(0.95f),
+style = CapsuleStyle.SECONDARY
+) {
                                         Icon(Icons.Default.Hub, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(RadarSpacing.Xs))
                                         Text("2-Hop 深挖", fontSize = RadarType.Caption, maxLines = 1)
@@ -549,15 +542,11 @@ fun NeuralStyleGraph(
                                 }
                             }
 
-                            Button(
-                                onClick = { onCopyClusterPrompt(validTags) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = RadarColors.Accent,
-                                    contentColor = RadarColors.OnAccent
-                                ),
-                                shape = RoundedCornerShape(RadarRadius.Medium),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            CapsuleButton(
+onClick = { onCopyClusterPrompt(validTags) },
+modifier = Modifier.fillMaxWidth(),
+style = CapsuleStyle.PRIMARY
+) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("一键复制该星团 NAI 混搭串 (${validTags.size})", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)

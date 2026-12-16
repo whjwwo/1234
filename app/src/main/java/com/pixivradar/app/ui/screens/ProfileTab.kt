@@ -74,6 +74,8 @@ import com.pixivradar.app.engine.MicroMemoryModel
 import com.pixivradar.app.pixiv.NaiTagFormat
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.RadarBadge
 import com.pixivradar.app.ui.components.RadarFilterChip
 import com.pixivradar.app.ui.components.SettingsActionRow
@@ -160,25 +162,18 @@ fun ProfileTab(
                         )
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { onLaunchOAuth(viewModel.startPixivOAuthLogin()) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = Color(0xFF17223B)
-                                ),
-                                shape = RoundedCornerShape(RadarRadius.Medium),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            CapsuleButton(
+onClick = { onLaunchOAuth(viewModel.startPixivOAuthLogin()) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.PRIMARY
+) {
                                 Text("OAuth 登录", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
-                            OutlinedButton(
-                                onClick = { showTokenDialog = true },
-                                border = BorderStroke(1.dp, Color(0x66FFFFFF)),
-                                shape = RoundedCornerShape(RadarRadius.Medium),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            CapsuleButton(
+onClick = { showTokenDialog = true },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                                 Text("Token 登录", color = Color.White, fontSize = RadarType.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                             }
                         }
@@ -464,7 +459,10 @@ fun ProfileTab(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(start = 6.dp)
                     )
-                    TextButton(onClick = { viewModel.clearAllMuted() }) {
+                    CapsuleButton(
+onClick = { viewModel.clearAllMuted() },
+style = CapsuleStyle.GHOST
+) {
                         Text("全部解除", color = RadarColors.DangerFg, fontSize = RadarType.Caption)
                     }
                 }
@@ -487,7 +485,10 @@ fun ProfileTab(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { viewModel.unmuteArtist(st.userId) }) {
+                        CapsuleButton(
+onClick = { viewModel.unmuteArtist(st.userId) },
+style = CapsuleStyle.GHOST
+) {
                             Text("解除屏蔽", color = RadarColors.Accent, fontSize = RadarType.Caption)
                         }
                     }
@@ -520,13 +521,19 @@ fun ProfileTab(
                 )
             },
             confirmButton = {
-                Button(onClick = {
+                CapsuleButton(
+onClick = {
                     if (token.isNotBlank()) viewModel.loginWithRefreshToken(token.trim())
                     showTokenDialog = false
-                }) { Text("登录") }
+                },
+style = CapsuleStyle.PRIMARY
+) { Text("登录") }
             },
             dismissButton = {
-                TextButton(onClick = { showTokenDialog = false }) { Text("取消") }
+                CapsuleButton(
+onClick = { showTokenDialog = false },
+style = CapsuleStyle.GHOST
+) { Text("取消") }
             }
         )
     }
@@ -553,13 +560,19 @@ fun ProfileTab(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                CapsuleButton(
+onClick = {
                     viewModel.importNaiTagBlacklist(raw)
                     showImportNaiDialog = false
-                }) { Text("导入并去重") }
+                },
+style = CapsuleStyle.PRIMARY
+) { Text("导入并去重") }
             },
             dismissButton = {
-                TextButton(onClick = { showImportNaiDialog = false }) { Text("取消") }
+                CapsuleButton(
+onClick = { showImportNaiDialog = false },
+style = CapsuleStyle.GHOST
+) { Text("取消") }
             }
         )
     }
@@ -583,13 +596,19 @@ fun ProfileTab(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                CapsuleButton(
+onClick = {
                     viewModel.updateProxy(host, port.toIntOrNull(), isSocks5)
                     showProxyDialog = false
-                }) { Text("保存") }
+                },
+style = CapsuleStyle.PRIMARY
+) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { showProxyDialog = false }) { Text("取消") }
+                CapsuleButton(
+onClick = { showProxyDialog = false },
+style = CapsuleStyle.GHOST
+) { Text("取消") }
             }
         )
     }
@@ -643,19 +662,19 @@ fun ProfileTab(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
+                CapsuleButton(
+onClick = {
                         viewModel.saveImageSearchConfig(kUrl, dLogin, dKey, sauceKey)
                         showImageSearchDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    )
-                ) { Text("保存") }
+style = CapsuleStyle.PRIMARY
+) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { showImageSearchDialog = false }) {
+                CapsuleButton(
+onClick = { showImageSearchDialog = false },
+style = CapsuleStyle.GHOST
+) {
                     Text("取消", color = RadarColors.Muted)
                 }
             }
@@ -676,13 +695,19 @@ fun ProfileTab(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                CapsuleButton(
+onClick = {
                     viewModel.saveGelbooruCredentials(uid, key)
                     showGelbooruDialog = false
-                }) { Text("保存") }
+                },
+style = CapsuleStyle.PRIMARY
+) { Text("保存") }
             },
             dismissButton = {
-                TextButton(onClick = { showGelbooruDialog = false }) { Text("取消") }
+                CapsuleButton(
+onClick = { showGelbooruDialog = false },
+style = CapsuleStyle.GHOST
+) { Text("取消") }
             }
         )
     }
@@ -852,22 +877,18 @@ private fun MemoryInsightBottomSheet(
                     .padding(bottom = 22.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
-                    onClick = onRefresh,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    ),
-                    shape = RoundedCornerShape(RadarRadius.Medium),
-                    modifier = Modifier.weight(1.2f)
-                ) {
+                CapsuleButton(
+onClick = onRefresh,
+modifier = Modifier.weight(1.2f),
+style = CapsuleStyle.PRIMARY
+) {
                     Text("立即重新梳理", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                 }
-                OutlinedButton(
-                    onClick = onReset,
-                    shape = RoundedCornerShape(RadarRadius.Medium),
-                    modifier = Modifier.weight(0.9f)
-                ) {
+                CapsuleButton(
+onClick = onReset,
+modifier = Modifier.weight(0.9f),
+style = CapsuleStyle.SECONDARY
+) {
                     Text("重置记忆", color = RadarColors.DangerFg, fontSize = RadarType.Body)
                 }
             }

@@ -66,6 +66,8 @@ import com.pixivradar.app.ui.ExploreTabMode
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.RankingMode
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.EmptyPlaceholderCard
 import com.pixivradar.app.ui.components.RadarFilterChip
@@ -197,17 +199,12 @@ fun ExploreTab(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(RadarRadius.Medium)
                     )
-                    Button(
-                        onClick = {
+                    CapsuleButton(
+onClick = {
                             viewModel.loadExplore(tabMode = ui.tabMode, query = queryInput, loadMore = false)
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RadarColors.Accent,
-                            contentColor = RadarColors.OnAccent
-                        ),
-                        shape = RoundedCornerShape(RadarRadius.Medium),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
+style = CapsuleStyle.PRIMARY
+) {
                         Text("搜索", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -323,11 +320,11 @@ fun ExploreTab(
                 if (ui.nextUrl != null) {
                     item {
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            OutlinedButton(
-                                onClick = { viewModel.loadExplore(loadMore = true) },
-                                enabled = !ui.loading,
-                                shape = RoundedCornerShape(RadarRadius.Pill)
-                            ) {
+                            CapsuleButton(
+onClick = { viewModel.loadExplore(loadMore = true) },
+enabled = !ui.loading,
+style = CapsuleStyle.SECONDARY
+) {
                                 Text(if (ui.loading) "加载中..." else "加载更多画师")
                             }
                         }
@@ -448,11 +445,11 @@ fun ExploreTab(
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            OutlinedButton(
-                                onClick = { viewModel.loadExplore(loadMore = true) },
-                                enabled = !ui.loading,
-                                shape = RoundedCornerShape(RadarRadius.Pill)
-                            ) {
+                            CapsuleButton(
+onClick = { viewModel.loadExplore(loadMore = true) },
+enabled = !ui.loading,
+style = CapsuleStyle.SECONDARY
+) {
                                 Text(if (ui.loading) "加载中..." else "加载更多作品")
                             }
                         }

@@ -58,6 +58,8 @@ import coil.compose.AsyncImage
 import com.pixivradar.app.ui.ArtistProfileUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.NaiAvailabilityBadge
@@ -254,20 +256,15 @@ fun ArtistProfileSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Button(
-                    onClick = { viewModel.toggleFollowArtist(user, user.isFollowed) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (user.isFollowed) RadarColors.Muted else RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(RadarRadius.Small)
-                ) {
+                CapsuleButton(
+onClick = { viewModel.toggleFollowArtist(user, user.isFollowed) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.PRIMARY
+) {
                     Text(if (user.isFollowed) "已关注" else "+ 关注", fontSize = RadarType.Caption, maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = {
+                CapsuleButton(
+onClick = {
                         viewModel.toggleStylePool(
                             user = user,
                             sampleUrl = state.works.firstOrNull()?.imageUrls?.bestPreview.orEmpty(),
@@ -275,21 +272,19 @@ fun ArtistProfileSheet(
                             tag = state.booruInfo?.bestTag.orEmpty()
                         )
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(RadarRadius.Small)
-                ) {
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                     Text(if (inPool) "移出画风池" else "收入画风池", fontSize = RadarType.Caption, maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = {
+                CapsuleButton(
+onClick = {
                         onDismiss()
                         viewModel.pinSeedArtist(user)
                     },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(0.95f),
-                    shape = RoundedCornerShape(RadarRadius.Small)
-                ) {
+modifier = Modifier.weight(0.95f),
+style = CapsuleStyle.SECONDARY
+) {
                     Text("2-Hop深挖", fontSize = RadarType.Caption, maxLines = 1)
                 }
             }
@@ -407,10 +402,11 @@ fun ArtistProfileSheet(
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            OutlinedButton(
-                                onClick = { viewModel.loadMoreArtistWorks() },
-                                enabled = !state.loading
-                            ) {
+                            CapsuleButton(
+onClick = { viewModel.loadMoreArtistWorks() },
+enabled = !state.loading,
+style = CapsuleStyle.SECONDARY
+) {
                                 Text(if (state.loading) "加载中..." else "加载更多作品")
                             }
                         }

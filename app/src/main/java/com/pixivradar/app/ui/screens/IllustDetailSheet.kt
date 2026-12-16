@@ -70,6 +70,8 @@ import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.IllustDetailUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.RadarBadge
@@ -301,32 +303,28 @@ fun IllustDetailSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                 ) {
-                                    Button(
-                                        onClick = { viewModel.toggleBookmarkIllust(currentIllust) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (currentIllust.isBookmarked) RadarColors.Muted else RadarColors.Accent,
-                                            contentColor = RadarColors.OnAccent
-                                        ),
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(RadarRadius.Small)
-                                    ) {
+                                    CapsuleButton(
+onClick = { viewModel.toggleBookmarkIllust(currentIllust) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.PRIMARY
+) {
                                         Text(if (currentIllust.isBookmarked) "已收藏" else "收藏作品", fontSize = RadarType.Body)
                                     }
-                                    OutlinedButton(
-                                        onClick = { viewModel.downloadIllustOriginal(currentIllust) },
-                                        enabled = !state.downloading,
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(RadarRadius.Small)
-                                    ) {
+                                    CapsuleButton(
+onClick = { viewModel.downloadIllustOriginal(currentIllust) },
+enabled = !state.downloading,
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                                         Text(if (state.downloading) "下载中..." else "保存原图", fontSize = RadarType.Body)
                                     }
-                                    OutlinedButton(
-                                        onClick = {
+                                    CapsuleButton(
+onClick = {
                                             viewModel.shareToExternalApp("https://www.pixiv.net/artworks/${currentIllust.id}")
                                         },
-                                        modifier = Modifier.weight(0.75f),
-                                        shape = RoundedCornerShape(RadarRadius.Small)
-                                    ) {
+modifier = Modifier.weight(0.75f),
+style = CapsuleStyle.SECONDARY
+) {
                                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                     }
                                 }
@@ -398,38 +396,34 @@ fun IllustDetailSheet(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm)
                                         ) {
-                                            Button(
-                                                onClick = { viewModel.toggleFollowArtist(artistUser, artistUser.isFollowed) },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (artistUser.isFollowed) RadarColors.Muted else RadarColors.Accent,
-                                                    contentColor = RadarColors.OnAccent
-                                                ),
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(RadarRadius.Small)
-                                            ) {
+                                            CapsuleButton(
+onClick = { viewModel.toggleFollowArtist(artistUser, artistUser.isFollowed) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.PRIMARY
+) {
                                                 Text(if (artistUser.isFollowed) "已关注" else "+ 关注画师", fontSize = RadarType.Caption)
                                             }
-                                            OutlinedButton(
-                                                onClick = {
+                                            CapsuleButton(
+onClick = {
                                                     viewModel.toggleStylePool(
                                                         user = artistUser,
                                                         sampleUrl = currentIllust.imageUrls.bestPreview,
                                                         isAi = currentIllust.isAiGenerated
                                                     )
                                                 },
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(RadarRadius.Small)
-                                            ) {
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                                                 Text(if (inPool) "移出画风池" else "收入画风池", fontSize = RadarType.Caption)
                                             }
-                                            OutlinedButton(
-                                                onClick = {
+                                            CapsuleButton(
+onClick = {
                                                     onDismiss()
                                                     if (artistUser.id > 0L) viewModel.openArtistProfile(artistUser)
                                                 },
-                                                modifier = Modifier.weight(0.95f),
-                                                shape = RoundedCornerShape(RadarRadius.Small)
-                                            ) {
+modifier = Modifier.weight(0.95f),
+style = CapsuleStyle.SECONDARY
+) {
                                                 Text("完整主页", fontSize = RadarType.Caption)
                                             }
                                         }

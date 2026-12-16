@@ -45,6 +45,8 @@ import com.pixivradar.app.ui.MyBookmarksUiState
 import com.pixivradar.app.ui.MyFollowingUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.SampleIllustStrip
 import com.pixivradar.app.ui.theme.RadarColors
@@ -177,7 +179,11 @@ private fun IllustListBottomSheet(
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            OutlinedButton(onClick = onLoadMore, enabled = !loading) {
+                            CapsuleButton(
+onClick = onLoadMore,
+enabled = !loading,
+style = CapsuleStyle.SECONDARY
+) {
                                 Text(if (loading) "加载中..." else "加载更多")
                             }
                         }
@@ -250,13 +256,13 @@ fun MyFollowingSheet(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                OutlinedButton(
-                                    onClick = {
+                                CapsuleButton(
+onClick = {
                                         onDismiss()
                                         viewModel.pinSeedArtist(preview.user)
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
+style = CapsuleStyle.SECONDARY
+) {
                                     Text("2-Hop深挖", fontSize = RadarType.Badge)
                                 }
                             }
@@ -291,10 +297,11 @@ fun MyFollowingSheet(
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            OutlinedButton(
-                                onClick = { viewModel.loadMyFollowing(loadMore = true) },
-                                enabled = !state.loading
-                            ) {
+                            CapsuleButton(
+onClick = { viewModel.loadMyFollowing(loadMore = true) },
+enabled = !state.loading,
+style = CapsuleStyle.SECONDARY
+) {
                                 Text(if (state.loading) "加载中..." else "加载更多")
                             }
                         }

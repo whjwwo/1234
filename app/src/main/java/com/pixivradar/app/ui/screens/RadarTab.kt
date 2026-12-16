@@ -78,6 +78,8 @@ import com.pixivradar.app.pixiv.PixivIllust
 import com.pixivradar.app.ui.RadarUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.BentoIllustCollage
 import com.pixivradar.app.ui.components.EmptyPlaceholderCard
 import com.pixivradar.app.ui.components.MonoTagCopyChip
@@ -141,12 +143,10 @@ fun RadarTab(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { viewModel.openImageArtistSearch() },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(RadarRadius.Pill),
-                        border = BorderStroke(1.dp, RadarColors.AccentBorder)
-                    ) {
+                    CapsuleButton(
+onClick = { viewModel.openImageArtistSearch() },
+style = CapsuleStyle.SECONDARY
+) {
                         Icon(
                             Icons.Default.ImageSearch,
                             contentDescription = "以图寻师",
@@ -156,19 +156,14 @@ fun RadarTab(
                         Spacer(Modifier.width(RadarSpacing.Xs))
                         Text("寻师", color = RadarColors.Accent, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
-                    Button(
-                        onClick = {
+                    CapsuleButton(
+onClick = {
                             coroutineScope.launch { listState.animateScrollToItem(0) }
                             viewModel.refreshDiscovery(markCurrentAsSeen = true)
                         },
-                    enabled = !ui.loading,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    ),
-                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
-                    shape = RoundedCornerShape(RadarRadius.Pill)
-                ) {
+enabled = !ui.loading,
+style = CapsuleStyle.PRIMARY
+) {
                     if (ui.loading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(15.dp),
@@ -497,20 +492,16 @@ private fun RadarFilterBottomSheet(
                 }
             }
 
-            Button(
-                onClick = {
+            CapsuleButton(
+onClick = {
                     onDismiss()
                     viewModel.refreshDiscovery(markCurrentAsSeen = true)
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = RadarColors.Accent,
-                    contentColor = RadarColors.OnAccent
-                ),
-                shape = RoundedCornerShape(RadarRadius.Medium),
-                modifier = Modifier
+modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 20.dp)
-            ) {
+                    .padding(bottom = 20.dp),
+style = CapsuleStyle.PRIMARY
+) {
                 Text("应用并换一批", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -553,15 +544,10 @@ private fun DanbooruReverseControls(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(RadarRadius.Medium)
             )
-            Button(
-                onClick = onSearch,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = RadarColors.Accent,
-                    contentColor = RadarColors.OnAccent
-                ),
-                shape = RoundedCornerShape(RadarRadius.Medium),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-            ) {
+            CapsuleButton(
+onClick = onSearch,
+style = CapsuleStyle.PRIMARY
+) {
                 Text("筛选", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -744,7 +730,7 @@ private fun GalleryArtistCard(
             ) {
                 Surface(
                     color = RadarColors.Soft,
-                    shape = RoundedCornerShape(RadarRadius.Medium),
+                    shape = RoundedCornerShape(RadarRadius.Pill),
                     modifier = Modifier
                         .weight(0.9f)
                         .clickable(onClick = onSkip)
@@ -760,16 +746,11 @@ private fun GalleryArtistCard(
                     }
                 }
 
-                Button(
-                    onClick = onQuickPoolAndCopy,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    ),
-                    shape = RoundedCornerShape(RadarRadius.Medium),
-                    contentPadding = PaddingValues(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Md),
-                    modifier = Modifier.weight(1.7f).heightIn(min = RadarSpacing.TouchTarget)
-                ) {
+                CapsuleButton(
+onClick = onQuickPoolAndCopy,
+modifier = Modifier.weight(1.7f).heightIn(min = RadarSpacing.TouchTarget),
+style = CapsuleStyle.PRIMARY
+) {
                     Icon(
                         if (card.danbooruTag.isNullOrBlank()) Icons.Default.AutoAwesome else Icons.Default.ContentCopy,
                         contentDescription = null,
@@ -782,7 +763,7 @@ private fun GalleryArtistCard(
                 if (card.user.id > 0L) {
                     Surface(
                         color = RadarColors.AccentBg,
-                        shape = RoundedCornerShape(RadarRadius.Medium),
+                        shape = RoundedCornerShape(RadarRadius.Pill),
                         modifier = Modifier
                             .weight(0.95f)
                             .clickable(onClick = onPinSeed)

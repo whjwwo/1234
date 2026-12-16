@@ -75,6 +75,8 @@ import com.pixivradar.app.pixiv.SauceOriginHit
 import com.pixivradar.app.ui.ImageSearchUiState
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.ArtistAvatar
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.sheetEntrance
 import com.pixivradar.app.ui.components.SheetTopBar
 import com.pixivradar.app.ui.components.BentoIllustCollage
@@ -134,12 +136,10 @@ fun ImageArtistSearchSheet(
                     onDismiss = onDismiss,
                     modifier = Modifier.padding(horizontal = RadarSpacing.Page, vertical = RadarSpacing.Sm),
                     actions = {
-                        OutlinedButton(
-                            onClick = { galleryPicker.launch("image/*") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(RadarRadius.Pill),
-                            border = BorderStroke(1.dp, RadarColors.AccentBorder)
-                        ) {
+                        CapsuleButton(
+onClick = { galleryPicker.launch("image/*") },
+style = CapsuleStyle.SECONDARY
+) {
                             Icon(
                                 Icons.Default.AddPhotoAlternate,
                                 contentDescription = null,
@@ -208,24 +208,18 @@ fun ImageArtistSearchSheet(
                                                 horizontalArrangement = Arrangement.spacedBy(RadarSpacing.Sm),
                                                 modifier = Modifier.padding(top = 4.dp)
                                             ) {
-                                                Button(
-                                                    onClick = { galleryPicker.launch("image/*") },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = RadarColors.Accent,
-                                                        contentColor = RadarColors.OnAccent
-                                                    ),
-                                                    shape = RoundedCornerShape(RadarRadius.Pill),
-                                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                                ) {
+                                                CapsuleButton(
+onClick = { galleryPicker.launch("image/*") },
+style = CapsuleStyle.PRIMARY
+) {
                                                     Icon(Icons.Default.AddPhotoAlternate, null, Modifier.size(16.dp))
                                                     Spacer(Modifier.width(5.dp))
                                                     Text("打开相册", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold)
                                                 }
-                                                OutlinedButton(
-                                                    onClick = { showUrlBox = !showUrlBox },
-                                                    shape = RoundedCornerShape(RadarRadius.Pill),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                                ) {
+                                                CapsuleButton(
+onClick = { showUrlBox = !showUrlBox },
+style = CapsuleStyle.SECONDARY
+) {
                                                     Icon(Icons.Default.Link, null, Modifier.size(15.dp))
                                                     Spacer(Modifier.width(RadarSpacing.Xs))
                                                     Text("贴链接", fontSize = RadarType.Caption)
@@ -277,31 +271,28 @@ fun ImageArtistSearchSheet(
                                                 )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                OutlinedButton(
-                                                    onClick = { galleryPicker.launch("image/*") },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(RadarRadius.Pill),
-                                                    modifier = Modifier.height(30.dp)
-                                                ) {
+                                                CapsuleButton(
+onClick = { galleryPicker.launch("image/*") },
+modifier = Modifier.height(30.dp),
+style = CapsuleStyle.SECONDARY
+) {
                                                     Text("换图", fontSize = RadarType.Caption)
                                                 }
-                                                OutlinedButton(
-                                                    onClick = { showUrlBox = !showUrlBox },
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    shape = RoundedCornerShape(RadarRadius.Pill),
-                                                    modifier = Modifier.height(30.dp)
-                                                ) {
+                                                CapsuleButton(
+onClick = { showUrlBox = !showUrlBox },
+modifier = Modifier.height(30.dp),
+style = CapsuleStyle.SECONDARY
+) {
                                                     Text("链接", fontSize = RadarType.Caption)
                                                 }
                                                 if (state.imageBytes != null && !state.loading) {
-                                                    OutlinedButton(
-                                                        onClick = {
+                                                    CapsuleButton(
+onClick = {
                                                             viewModel.reanalyzeCurrentImage(state.selectedModel, state.topK)
                                                         },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                        shape = RoundedCornerShape(RadarRadius.Pill),
-                                                        modifier = Modifier.height(30.dp)
-                                                    ) {
+modifier = Modifier.height(30.dp),
+style = CapsuleStyle.SECONDARY
+) {
                                                         Icon(Icons.Default.Refresh, null, Modifier.size(13.dp))
                                                         Spacer(Modifier.width(3.dp))
                                                         Text("重跑", fontSize = RadarType.Caption)
@@ -326,18 +317,14 @@ fun ImageArtistSearchSheet(
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Button(
-                                            onClick = {
+                                        CapsuleButton(
+onClick = {
                                                 showUrlBox = false
                                                 viewModel.analyzeImageFromUrl(urlInput)
                                             },
-                                            enabled = !state.loading && urlInput.isNotBlank(),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = RadarColors.Accent,
-                                                contentColor = RadarColors.OnAccent
-                                            ),
-                                            shape = RoundedCornerShape(RadarRadius.Small)
-                                        ) {
+enabled = !state.loading && urlInput.isNotBlank(),
+style = CapsuleStyle.PRIMARY
+) {
                                             Text("分析", fontSize = RadarType.Body)
                                         }
                                     }
@@ -530,15 +517,10 @@ fun ImageArtistSearchSheet(
                                             fontSize = RadarType.Badge
                                         )
                                     }
-                                    Button(
-                                        onClick = { viewModel.copyTopImageSearchNaiTags(5) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = RadarColors.Accent,
-                                            contentColor = RadarColors.OnAccent
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        shape = RoundedCornerShape(RadarRadius.Pill)
-                                    ) {
+                                    CapsuleButton(
+onClick = { viewModel.copyTopImageSearchNaiTags(5) },
+style = CapsuleStyle.PRIMARY
+) {
                                         Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp))
                                         Spacer(Modifier.width(RadarSpacing.Xs))
                                         Text("复制 Top-5 画师串", fontSize = RadarType.Caption, fontWeight = FontWeight.SemiBold)
@@ -876,16 +858,11 @@ private fun ImageSearchArtistCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Button(
-                    onClick = { viewModel.quickAddToStylePoolAndCopy(card) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (inStylePool) RadarColors.HumanBg else RadarColors.Accent,
-                        contentColor = if (inStylePool) RadarColors.HumanFg else RadarColors.OnAccent
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                    shape = RoundedCornerShape(RadarRadius.Small),
-                    modifier = Modifier.weight(1.2f)
-                ) {
+                CapsuleButton(
+onClick = { viewModel.quickAddToStylePoolAndCopy(card) },
+modifier = Modifier.weight(1.2f),
+style = CapsuleStyle.PRIMARY
+) {
                     Icon(
                         if (inStylePool) Icons.Default.AutoAwesome else Icons.Default.BookmarkAdd,
                         contentDescription = null,
@@ -900,23 +877,21 @@ private fun ImageSearchArtistCard(
                     )
                 }
 
-                OutlinedButton(
-                    onClick = { viewModel.deepDigFromImageArtist(match) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
-                    shape = RoundedCornerShape(RadarRadius.Small),
-                    modifier = Modifier.weight(1f)
-                ) {
+                CapsuleButton(
+onClick = { viewModel.deepDigFromImageArtist(match) },
+modifier = Modifier.weight(1f),
+style = CapsuleStyle.SECONDARY
+) {
                     Icon(Icons.Default.Explore, null, Modifier.size(14.dp))
                     Spacer(Modifier.width(3.dp))
                     Text("深挖关联", fontSize = RadarType.Caption, maxLines = 1)
                 }
 
                 if (!card.fromDanbooruReverse && card.user.id < 9_000_000_000L) {
-                    OutlinedButton(
-                        onClick = { viewModel.openArtistProfile(card.user) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
-                        shape = RoundedCornerShape(RadarRadius.Small)
-                    ) {
+                    CapsuleButton(
+onClick = { viewModel.openArtistProfile(card.user) },
+style = CapsuleStyle.SECONDARY
+) {
                         Icon(Icons.Default.Person, null, Modifier.size(14.dp))
                         Spacer(Modifier.width(3.dp))
                         Text("主页", fontSize = RadarType.Caption, maxLines = 1)

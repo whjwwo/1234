@@ -69,6 +69,8 @@ import com.pixivradar.app.pixiv.PixivUser
 import com.pixivradar.app.pixiv.ProfileImageUrls
 import com.pixivradar.app.ui.RadarViewModel
 import com.pixivradar.app.ui.components.EmptyPlaceholderCard
+import com.pixivradar.app.ui.components.CapsuleButton
+import com.pixivradar.app.ui.components.CapsuleStyle
 import com.pixivradar.app.ui.components.MonoTagCopyChip
 import com.pixivradar.app.ui.components.NeuralStyleGraph
 import com.pixivradar.app.ui.components.RadarBadge
@@ -271,7 +273,7 @@ fun StylePoolTab(viewModel: RadarViewModel) {
                 onClick = { viewModel.copyAllKeepStylePoolPrompt() },
                 containerColor = RadarColors.Accent,
                 contentColor = RadarColors.OnAccent,
-                shape = RoundedCornerShape(RadarRadius.Medium),
+                shape = RoundedCornerShape(RadarRadius.Pill),
                 icon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 text = { Text("复制全部 KEEP ($keepCount)", fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier
@@ -397,12 +399,11 @@ private fun MoodboardStyleCard(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    OutlinedButton(
-                        onClick = onLookupBooru,
-                        shape = RoundedCornerShape(RadarRadius.Small),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    CapsuleButton(
+onClick = onLookupBooru,
+modifier = Modifier.fillMaxWidth(),
+style = CapsuleStyle.SECONDARY
+) {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(RadarSpacing.Xs))
                         Text("匹配 Booru", fontSize = RadarType.Caption)
@@ -471,18 +472,18 @@ private fun EditStylePoolDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(tag.trim(), note.trim(), status) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = RadarColors.Accent,
-                    contentColor = RadarColors.OnAccent
-                )
-            ) {
+            CapsuleButton(
+onClick = { onSave(tag.trim(), note.trim(), status) },
+style = CapsuleStyle.PRIMARY
+) {
                 Text("保存")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            CapsuleButton(
+onClick = onDismiss,
+style = CapsuleStyle.GHOST
+) { Text("取消") }
         }
     )
 }

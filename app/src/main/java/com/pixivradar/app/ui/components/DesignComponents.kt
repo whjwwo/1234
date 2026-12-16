@@ -199,7 +199,7 @@ fun RadarFilterChip(
         color = bg
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = RadarSpacing.Md, vertical = RadarSpacing.Sm),
+            modifier = Modifier.padding(horizontal = RadarSpacing.Lg, vertical = RadarSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -479,28 +479,21 @@ fun EmptyPlaceholderCard(
             )
             if (primaryActionLabel != null && onPrimaryAction != null) {
                 Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = onPrimaryAction,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RadarColors.Accent,
-                        contentColor = RadarColors.OnAccent
-                    ),
-                    shape = RoundedCornerShape(RadarRadius.Medium),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                CapsuleButton(
+onClick = onPrimaryAction,
+modifier = Modifier.fillMaxWidth(),
+style = CapsuleStyle.PRIMARY
+) {
                     Text(primaryActionLabel, fontSize = RadarType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
             if (secondaryActionLabel != null && onSecondaryAction != null) {
                 Spacer(Modifier.height(RadarSpacing.Sm))
-                OutlinedButton(
-                    onClick = onSecondaryAction,
-                    shape = RoundedCornerShape(RadarRadius.Medium),
-                    border = BorderStroke(1.dp, RadarColors.BorderStrong),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                CapsuleButton(
+onClick = onSecondaryAction,
+modifier = Modifier.fillMaxWidth(),
+style = CapsuleStyle.SECONDARY
+) {
                     Text(secondaryActionLabel, color = RadarColors.Ink, fontSize = RadarType.Body, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -724,8 +717,9 @@ fun Modifier.pressable(onClick: () -> Unit): Modifier {
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "pressScale"
     )
+    val dim by animateFloatAsState(targetValue = if (pressed) 0.82f else 1f, animationSpec = tween(150), label = "pressDim")
     return this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dim }
         .pointerInput(onClick) {
             detectTapGestures(
                 onPress = {
@@ -774,4 +768,48 @@ fun Modifier.sheetEntrance(): Modifier {
         label = "sheetOffset"
     )
     return this.alpha(alpha).graphicsLayer { translationY = offsetY }
+}
+
+enum class CapsuleStyle { PRIMARY, SECONDARY, GHOST }
+
+/**
+ * iOS-style capsule button: full pill radius, roomy padding, soft fill
+ * (solid primary / translucent secondary / ghost), no hard border,
+ * spring press scale + dim feedback via [pressable].
+ */
+@Composable
+fun CapsuleButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    style: CapsuleStyle = CapsuleStyle.PRIMARY,
+    content: @Composable () -> Unit
+) {
+    val bg = when (style) {
+        CapsuleStyle.PRIMARY -> if (enabled) RadarColors.Accent else RadarColors.Accent.copy(alpha = 0.4f)
+        CapsuleStyle.SECONDARY -> RadarColors.Soft
+        CapsuleStyle.GHOST -> Color.Transparent
+    }
+    Surface(
+        modifier = modifier
+            .heightIn(min = RadarSpacing.TouchTarget)
+            .clip(RoundedCornerShape(RadarRadius.Pill))
+            .semantics { role = Role.Button }
+            .then(if (enabled) Modifier.pressable(onClick) else Modifier),
+        color = bg,
+        shape = RoundedCornerShape(RadarRadius.Pill)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = RadarSpacing.Xl, vertical = RadarSpacing.Md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides when (style) {
+                    CapsuleStyle.PRIMARY -> RadarColors.OnAccent
+                    else -> RadarColors.Accent
+                }
+            ) { content() }
+        }
+    }
 }
