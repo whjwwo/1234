@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'refs.dart';
+
 class Subscription {
   final int tier;
   final bool active;
@@ -48,7 +50,7 @@ class NovelAiApi {
       final req = await client.getUrl(Uri.https(_host, '/user/subscription'));
       req.headers.set('Authorization', 'Bearer $token');
       req.headers.set('Accept', 'application/json');
-      req.headers.set('User-Agent', 'NovelAI-Client-Flutter/0.1');
+      req.headers.set('User-Agent', 'NovelAI-Client-Flutter/0.2');
       final resp = await req.close().timeout(const Duration(seconds: 30));
       final body = await resp.transform(utf8.decoder).join();
       if (resp.statusCode != 200) {
@@ -90,7 +92,10 @@ class NovelAiApi {
     required String sampler,
     required int seed,
     required String qualityTags, // off / light / standard
+    Img2ImgConfig? img2img,
+    List<PreciseRef> preciseRefs = const [],
   }) async {
+    final isV5 = model.contains('diffusion-5');
     var fullPrompt = prompt.trim();
     final quality = qualityTags == 'light'
         ? 'very aesthetic, amazing quality, no text'
@@ -110,12 +115,14 @@ class NovelAiApi {
               ],
             }
           ];
-    final body = {
-      'input': fullPrompt,
-      'model': model,
-      'action': 'generate',
-      'parameters': {
-        'params_version': 4,
+    // 精确参考：五组平行数组（字段形状按 NovelAI 文档，V5 细节待实机验证）
+    final activeRefs = preciseRefs.where((r) => r.enabled).toList();
+    final refImages = <String>[];
+    for (final r in activeRefs) {
+      refImages.add(base64Encode(await File(r.path).readAsBytes()));
+    }
+    final parameters = <String, dynamic>{
+        'params_version': isV5 ? 4 : 3,
         'width': width,
         'height': height,
         'scale': scale,
@@ -152,7 +159,44 @@ class NovelAiApi {
           'use_order': false,
           'caption': {'base_caption': negativePrompt, 'char_captions': <dynamic>[]},
         },
-      },
+    };
+    if (img2img != null) {
+      // 图生图：action=img2img，image 为 base64 原图
+      parameters['image'] =
+          base64Encode(await File(img2img.path).readAsBytes());
+      parameters['strength'] = img2img.strength;
+      parameters['noise'] = img2img.noise;
+      parameters['extra_noise_seed'] = seed;
+    }
+    if (activeRefs.isNotEmpty) {
+      parameters['director_reference_images'] = refImages;
+      parameters['director_reference_descriptions'] = [
+        for (final r in activeRefs)
+          {
+            'caption': {
+              'base_caption': r.captionFor(isV5),
+              'char_captions': <dynamic>[],
+            },
+            'legacy_uc': false,
+          }
+      ];
+      parameters['director_reference_strength_values'] = [
+        for (final r in activeRefs)
+          isV5 ? r.strength.clamp(0, 5).toDouble() : r.strength.clamp(0, 1).toDouble()
+      ];
+      // V5 必须为 0；V4.5 为 1 - fidelity
+      parameters['director_reference_secondary_strength_values'] = [
+        for (final r in activeRefs) isV5 ? 0 : (1 - r.fidelity).clamp(0, 1).toDouble()
+      ];
+      parameters['director_reference_information_extracted'] = [
+        for (final _ in activeRefs) 1
+      ];
+    }
+    final body = {
+      'input': fullPrompt,
+      'model': model,
+      'action': img2img != null ? 'img2img' : 'generate',
+      'parameters': parameters,
     };
 
     final client = HttpClient();
@@ -163,7 +207,7 @@ class NovelAiApi {
       req.headers.set('Authorization', 'Bearer $token');
       req.headers.set('Content-Type', 'application/json');
       req.headers.set('Accept', 'application/zip');
-      req.headers.set('User-Agent', 'NovelAI-Client-Flutter/0.1');
+      req.headers.set('User-Agent', 'NovelAI-Client-Flutter/0.2');
       req.add(utf8.encode(jsonEncode(body)));
       final resp = await req.close().timeout(const Duration(seconds: 180));
       final bytes = await resp

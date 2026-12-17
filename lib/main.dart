@@ -2,14 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
+import 'dict.dart';
+import 'explore.dart';
+import 'refs.dart';
+import 'stats.dart';
 import 'tags.dart';
 
 const Color kBlue = Color(0xFF0071E3);
@@ -58,6 +64,8 @@ class GenImage {
   int height;
   bool favorite;
   int createdAt;
+  String kind; // 文生图 / 图生图
+  int refCount; // 精确参考张数
   GenImage({
     required this.path,
     required this.prompt,
@@ -69,6 +77,8 @@ class GenImage {
     required this.height,
     this.favorite = false,
     required this.createdAt,
+    this.kind = '文生图',
+    this.refCount = 0,
   });
   Map<String, dynamic> toJson() => {
         'path': path,
@@ -81,6 +91,8 @@ class GenImage {
         'height': height,
         'favorite': favorite,
         'createdAt': createdAt,
+        'kind': kind,
+        'refCount': refCount,
       };
   factory GenImage.fromJson(Map<String, dynamic> j) => GenImage(
         path: j['path'] as String,
@@ -93,6 +105,8 @@ class GenImage {
         height: (j['height'] as num?)?.toInt() ?? 1216,
         favorite: j['favorite'] == true,
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+        kind: (j['kind'] ?? '文生图') as String,
+        refCount: (j['refCount'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -175,6 +189,9 @@ class _HomePageState extends State<HomePage> {
   Timer? _genTimer;
   bool _genDoneFlash = false;
   bool _funcOpen = false;
+  Img2ImgConfig? _img2img;
+  final List<PreciseRef> _preciseRefs = [];
+  List<GenRecord> _records = [];
 
   Directory? _docsDir;
 
@@ -198,6 +215,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _load() async {
     _docsDir = await getApplicationDocumentsDirectory();
+    DictManager.instance.init();
     _token = await _secure.read(key: 'novelai_token');
     final indexFile = File('${_docsDir!.path}/index.json');
     if (await indexFile.exists()) {
@@ -214,6 +232,9 @@ class _HomePageState extends State<HomePage> {
         if (data['uc'] is String) _uc.text = data['uc'] as String;
         if (data['seed'] is num) _seed = (data['seed'] as num).toInt();
         _seedLocked = data['seedLocked'] == true;
+        _records = ((data['records'] as List?) ?? const [])
+            .map((e) => GenRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
       } catch (_) {}
     }
     if (mounted) setState(() {});
@@ -228,6 +249,7 @@ class _HomePageState extends State<HomePage> {
       'uc': _uc.text,
       'seed': _seed,
       'seedLocked': _seedLocked,
+      'records': _records.map((e) => e.toJson()).toList(),
     };
     await File('${_docsDir!.path}/index.json')
         .writeAsString(jsonEncode(data));
@@ -263,7 +285,30 @@ class _HomePageState extends State<HomePage> {
       _sub != null &&
       (_sub!.usagePercent > 0 || _sub!.purchasedPercent > 0) &&
       _steps <= 28 &&
-      _width * _height <= 1100000;
+      _width * _height <= 1100000 &&
+      _img2img == null;
+
+  int get _activeRefCount => _preciseRefs.where((r) => r.enabled).length;
+
+  /// 费用估算（Anlas）：图生图按强度折算，精确参考每张 5。
+  int get _costAnlas {
+    var cost = 0;
+    if (!_inQuota) {
+      cost += _img2img != null
+          ? (18 * _img2img!.strength).ceil().clamp(1, 99)
+          : 18;
+    }
+    cost += _activeRefCount * 5;
+    return cost;
+  }
+
+  String get _costText {
+    if (_inQuota && _activeRefCount == 0) return '额度内生成 · 约 −0.06%';
+    if (_inQuota) {
+      return '额度内 · 精确参考 −${_activeRefCount * 5} Anlas';
+    }
+    return '约 −$_costAnlas Anlas';
+  }
 
   Future<void> _generate() async {
     if (_generating) {
@@ -311,6 +356,8 @@ class _HomePageState extends State<HomePage> {
         sampler: _sampler,
         seed: seed,
         qualityTags: _quality,
+        img2img: _img2img,
+        preciseRefs: _preciseRefs,
       );
       _genTimer?.cancel();
       final dir = Directory('${_docsDir!.path}/images');
@@ -328,7 +375,20 @@ class _HomePageState extends State<HomePage> {
         width: _width,
         height: _height,
         createdAt: DateTime.now().millisecondsSinceEpoch,
+        kind: _img2img != null ? '图生图' : '文生图',
+        refCount: _activeRefCount,
       );
+      _records.add(GenRecord(
+        createdAt: img.createdAt,
+        model: _model.id,
+        costAnlas: _costAnlas,
+        inQuota: _inQuota,
+        feature: _img2img != null
+            ? '图生图'
+            : _activeRefCount > 0
+                ? '精确参考'
+                : '文生图',
+      ));
       setState(() {
         _images.add(img);
         _current = _images.length - 1;
@@ -639,7 +699,9 @@ class _HomePageState extends State<HomePage> {
         ? '完成'
         : _generating
             ? '生成中 $_genStep/$_steps'
-            : '生成';
+            : _img2img != null
+                ? '图生图'
+                : '生成';
     return GestureDetector(
       onTap: _generate,
       child: Container(
@@ -756,9 +818,17 @@ class _HomePageState extends State<HomePage> {
 
   Widget _funcOverlay() {
     final items = <(IconData, String, VoidCallback)>[
-      (Icons.image_outlined, '图生图', () => _placeholder('图生图')),
+      (
+        Icons.image_outlined,
+        _img2img != null ? '图生图 · 使用中' : '图生图',
+        _openImg2ImgPanel
+      ),
       (Icons.zoom_in, '超分放大', () => _placeholder('超分放大')),
-      (Icons.person_search_outlined, '精确参考', () => _placeholder('精确参考')),
+      (
+        Icons.person_search_outlined,
+        _activeRefCount > 0 ? '精确参考 ×$_activeRefCount' : '精确参考',
+        _openPrecisePanel
+      ),
       (Icons.brush_outlined, '局部重绘', () => _placeholder('局部重绘')),
       (Icons.explore_outlined, '灵感图库', _openExplore),
     ];
@@ -828,7 +898,443 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _placeholder(String name) {
-    _toast('$name 将在后续版本加入（v1 先验证生成链路）');
+    _toast('$name 将在后续版本加入');
+  }
+
+  /// 选图：相册或画廊，返回本地路径。
+  Future<String?> _pickImagePath() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined, color: kBlue),
+            title: const Text('从相册选择'),
+            onTap: () => Navigator.pop(context, 'album'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.grid_view_outlined, color: kBlue),
+            title: const Text('从画廊选择'),
+            subtitle: Text('共 ${_images.length} 张'),
+            onTap: () => Navigator.pop(context, 'gallery'),
+          ),
+          const SizedBox(height: 10),
+        ]),
+      ),
+    );
+    if (choice == 'album') {
+      final picked =
+          await ImagePicker().pickImage(source: ImageSource.gallery);
+      return picked?.path;
+    }
+    if (choice == 'gallery') {
+      if (_images.isEmpty) {
+        _toast('画廊还没有图片');
+        return null;
+      }
+      if (!mounted) return null;
+      return showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('从画廊选择',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.75,
+                ),
+                itemCount: _images.length,
+                itemBuilder: (context, i) {
+                  final img = _images[_images.length - 1 - i];
+                  return GestureDetector(
+                    onTap: () => Navigator.pop(context, img.path),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(File(img.path), fit: BoxFit.cover),
+                    ),
+                  );
+                },
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
+    return null;
+  }
+
+  void _openImg2ImgPanel() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) {
+          final cfg = _img2img;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  const Text('图生图',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  if (cfg != null)
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _img2img = null);
+                        setSheet(() {});
+                        _toast('已移除参考图，恢复文生图');
+                      },
+                      child: const Text('移除'),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                GestureDetector(
+                  onTap: () async {
+                    final path = await _pickImagePath();
+                    if (path != null) {
+                      setState(() =>
+                          _img2img = Img2ImgConfig(path: path));
+                      setSheet(() {});
+                    }
+                  },
+                  child: Container(
+                    height: 150,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: kCard,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: cfg == null
+                        ? const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_photo_alternate_outlined,
+                                  size: 34, color: kBlue),
+                              SizedBox(height: 8),
+                              Text('选择参考图（相册 / 画廊）',
+                                  style: TextStyle(color: kGray)),
+                            ],
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child:
+                                Image.file(File(cfg.path), fit: BoxFit.cover),
+                          ),
+                  ),
+                ),
+                if (cfg != null) ...[
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    const Text('强度', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 10),
+                    for (final (label, v) in [
+                      ('轻微', 0.35),
+                      ('均衡', 0.55),
+                      ('大改', 0.8)
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          onTap: () => setSheet(() => cfg.strength = v),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: (cfg.strength - v).abs() < 0.01
+                                  ? kBlue.withOpacity(0.14)
+                                  : kCard,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(label,
+                                style: const TextStyle(fontSize: 12.5)),
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    Text(cfg.strength.toStringAsFixed(2),
+                        style: const TextStyle(color: kBlue)),
+                  ]),
+                  Slider(
+                    value: cfg.strength,
+                    min: 0.01,
+                    max: 0.99,
+                    activeColor: kBlue,
+                    onChanged: (v) => setSheet(() => cfg.strength = v),
+                  ),
+                  Row(children: [
+                    const Text('噪声', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(cfg.noise.toStringAsFixed(2),
+                        style: const TextStyle(color: kBlue)),
+                  ]),
+                  Slider(
+                    value: cfg.noise,
+                    min: 0,
+                    max: 1,
+                    activeColor: kBlue,
+                    onChanged: (v) => setSheet(() => cfg.noise = v),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('费用按 Anlas 计算 · $_costText',
+                        style: const TextStyle(color: kGray, fontSize: 12.5)),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: kBlue,
+                        minimumSize: const Size.fromHeight(48)),
+                    onPressed: () {
+                      setState(() {});
+                      Navigator.pop(context);
+                      _toast('图生图已启用，点生成按钮开始');
+                    },
+                    child: const Text('使用这张参考图'),
+                  ),
+                ],
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openPrecisePanel() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) {
+          final isV5 = _model.isV5;
+          final maxRefs = isV5 ? 8 : 4;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.82),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      const Text('精确参考',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 8),
+                      Text(isV5 ? 'V5 · 上限 8 张' : 'V4.5 · 上限 4 张',
+                          style:
+                              const TextStyle(color: kGray, fontSize: 12.5)),
+                      const Spacer(),
+                      Text('−${_activeRefCount * 5} Anlas/张',
+                          style: const TextStyle(
+                              color: kBlue, fontWeight: FontWeight.w600)),
+                    ]),
+                    const SizedBox(height: 6),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('每张参考图 5 Anlas（含 Opus），与生成费用叠加',
+                          style: TextStyle(color: kGray, fontSize: 12.5)),
+                    ),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (var i = 0; i < _preciseRefs.length; i++)
+                            _preciseCard(i, isV5, setSheet),
+                          if (_preciseRefs.length < maxRefs)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final path = await _pickImagePath();
+                                if (path != null) {
+                                  setState(() => _preciseRefs
+                                      .add(PreciseRef(path: path)));
+                                  setSheet(() {});
+                                }
+                              },
+                              icon: const Icon(Icons.add, color: kBlue),
+                              label: const Text('添加参考图'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: kBlue,
+                          minimumSize: const Size.fromHeight(48)),
+                      onPressed: () {
+                        setState(() {});
+                        Navigator.pop(context);
+                      },
+                      child: Text(_activeRefCount > 0
+                          ? '已启用 $_activeRefCount 张参考'
+                          : '完成'),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _preciseCard(int i, bool isV5, StateSetter setSheet) {
+    final r = _preciseRefs[i];
+    final types = <(String, String)>[
+      ('character', '角色'),
+      ('style', '风格'),
+      ('character&style', '角色与风格'),
+      ('costume', '服装'),
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.file(File(r.path),
+                width: 54, height: 68, fit: BoxFit.cover),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (value, label) in types)
+                GestureDetector(
+                  onTap: (!isV5 && value == 'costume')
+                      ? () => _toast('服装参考是 V5 专属')
+                      : () => setSheet(() => r.type = value),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: r.type == value
+                          ? kBlue.withOpacity(0.16)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(label,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: (!isV5 && value == 'costume')
+                                ? kGray.withOpacity(0.5)
+                                : r.type == value
+                                    ? kBlueDark
+                                    : kInk)),
+                  ),
+                ),
+            ]),
+          ),
+          Switch(
+            value: r.enabled,
+            activeColor: kBlue,
+            onChanged: (v) => setSheet(() => r.enabled = v),
+          ),
+          IconButton(
+            onPressed: () {
+              setState(() => _preciseRefs.removeAt(i));
+              setSheet(() {});
+            },
+            icon: const Icon(Icons.delete_outline, color: kGray, size: 20),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Text(isV5 ? '强度（0–5，1 为中点）' : '强度（0–1）',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Text(r.strength.toStringAsFixed(2),
+              style: const TextStyle(color: kBlue)),
+        ]),
+        if (isV5)
+          // 非线性：滑杆中点对应强度 1
+          Slider(
+            value: r.strength <= 1
+                ? r.strength / 2
+                : 0.5 + (r.strength - 1) / 8,
+            min: 0,
+            max: 1,
+            activeColor: kBlue,
+            onChanged: (v) => setSheet(() {
+              r.strength = v <= 0.5 ? v * 2 : 1 + (v - 0.5) * 8;
+            }),
+          )
+        else ...[
+          Slider(
+            value: r.strength.clamp(0, 1).toDouble(),
+            min: 0,
+            max: 1,
+            activeColor: kBlue,
+            onChanged: (v) => setSheet(() => r.strength = v),
+          ),
+          Row(children: [
+            const Text('保真度',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const Spacer(),
+            Text(r.fidelity.toStringAsFixed(2),
+                style: const TextStyle(color: kBlue)),
+          ]),
+          Slider(
+            value: r.fidelity,
+            min: 0,
+            max: 1,
+            activeColor: kBlue,
+            onChanged: (v) => setSheet(() => r.fidelity = v),
+          ),
+        ],
+        if (isV5 && (r.type == 'character' || r.type == 'character&style'))
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('优先同款服装', style: TextStyle(fontSize: 13.5)),
+            value: r.preferOutfit,
+            activeColor: kBlue,
+            onChanged: (v) => setSheet(() => r.preferOutfit = v),
+          ),
+      ]),
+    );
+  }
+
+  Future<String> _saveRefBytes(Uint8List bytes, String name) async {
+    final dir = Directory('${_docsDir!.path}/refs');
+    await dir.create(recursive: true);
+    final file = File(
+        '${dir.path}/${DateTime.now().millisecondsSinceEpoch}_$name');
+    await file.writeAsBytes(bytes);
+    return file.path;
   }
 
   Future<void> _pickModel() async {
@@ -949,11 +1455,29 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('今日已生成 ${_images.where((e) => DateTime.fromMillisecondsSinceEpoch(e.createdAt).day == DateTime.now().day).length} 张（本地记录）',
+            Row(children: [
+              Text(
+                  '今日已生成 ${_records.where((e) { final d = DateTime.fromMillisecondsSinceEpoch(e.createdAt); final n = DateTime.now(); return d.year == n.year && d.month == n.month && d.day == n.day; }).length} 张',
                   style: const TextStyle(color: kGray, fontSize: 13)),
-            ),
+              const Spacer(),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    this.context,
+                    MaterialPageRoute(
+                      builder: (context) => StatsPage(
+                        records: _records,
+                        favoriteCount:
+                            _images.where((e) => e.favorite).length,
+                        imageCount: _images.length,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('历史统计 ›'),
+              ),
+            ]),
           ]),
         ),
       ),
@@ -1007,7 +1531,28 @@ class _HomePageState extends State<HomePage> {
   void _openExplore() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const ExplorePage()),
+      MaterialPageRoute(
+        builder: (context) => ExplorePage(
+          onUsePrompt: (prompt) {
+            setState(() => _prompt.text = prompt);
+            _saveIndex();
+            _toast('提示词已填入，打开提示词页确认');
+            _openPromptSheet();
+          },
+          onSendImg2Img: (bytes, name) async {
+            final path = await _saveRefBytes(bytes, name);
+            setState(() => _img2img = Img2ImgConfig(path: path));
+            _toast('已设为图生图参考');
+            _openImg2ImgPanel();
+          },
+          onSendPrecise: (bytes, name) async {
+            final path = await _saveRefBytes(bytes, name);
+            setState(() => _preciseRefs.add(PreciseRef(path: path)));
+            _toast('已加入精确参考');
+            _openPrecisePanel();
+          },
+        ),
+      ),
     );
   }
 
@@ -1052,6 +1597,8 @@ class _HomePageState extends State<HomePage> {
     var floatPos = const Offset(-1, -1); // 悬浮窗位置（-1 表示默认右上）
     var floatHidden = false;
     var floatBig = false;
+    var dictSuggestions = <TagItem>[];
+    var dictQuery = '';
 
     HighlightController controllerFor(int t) =>
         t == 0 ? _prompt : t == 1 ? _uc : _charPrompt;
@@ -1081,11 +1628,40 @@ class _HomePageState extends State<HomePage> {
             final segStart = before.lastIndexOf(',') + 1;
             final segment = before.substring(segStart).trim();
             final showCompletion = tab < 3 && segment.isNotEmpty;
-            final counts = showCompletion
-                ? tagCategoryCounts(segment)
-                : const <int, int>{};
+            final liteAll =
+                showCompletion ? searchTags(segment, null) : const <TagItem>[];
+            // 完整词库异步合并（已下载时）
+            if (showCompletion &&
+                DictManager.instance.downloaded &&
+                dictQuery != '$segment|${category ?? -1}') {
+              dictQuery = '$segment|${category ?? -1}';
+              DictManager.instance
+                  .search(segment, category, limit: 20)
+                  .then((rows) {
+                dictSuggestions = rows;
+                setSheet(() {});
+              });
+            }
+            if (!showCompletion) {
+              dictQuery = '';
+              dictSuggestions = [];
+            }
+            final mergedAll = <String, TagItem>{};
+            for (final t in liteAll) {
+              mergedAll[t.en] = t;
+            }
+            for (final t in dictSuggestions) {
+              mergedAll.putIfAbsent(t.en, () => t);
+            }
+            final counts = <int, int>{};
+            for (final t in mergedAll.values) {
+              counts[t.category] = (counts[t.category] ?? 0) + 1;
+            }
             final suggestions = showCompletion
-                ? searchTags(segment, category).take(6).toList()
+                ? mergedAll.values
+                    .where((t) => category == null || t.category == category)
+                    .take(6)
+                    .toList()
                 : const <TagItem>[];
 
             void insertTag(TagItem t) {
@@ -1263,9 +1839,13 @@ class _HomePageState extends State<HomePage> {
                                                                     .circular(
                                                                         7),
                                                           ),
-                                                          child: const Text(
-                                                              '对照表',
-                                                              style: TextStyle(
+                                                          child: Text(
+                                                              DictManager
+                                                                      .instance
+                                                                      .downloaded
+                                                                  ? '对照表'
+                                                                  : '精简',
+                                                              style: const TextStyle(
                                                                   fontSize: 10.5,
                                                                   color: kGray)),
                                                         ),
@@ -1283,7 +1863,7 @@ class _HomePageState extends State<HomePage> {
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                           child: Row(children: [
                             Text(
-                              _inQuota ? '额度内生成 · 约 −0.06%' : '约 −18 Anlas',
+                              _costText,
                               style: TextStyle(
                                   fontSize: 13,
                                   color: _inQuota ? kBlueDark : kGray),
@@ -1598,14 +2178,116 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _tokenController = TextEditingController();
+  final _secure = const FlutterSecureStorage();
   late bool _hasToken = widget.hasToken;
   bool _showQuota = true;
   bool _autoUpdateDict = true;
+  double? _dictProgress;
+  String? _dictStatus;
+  final _danLogin = TextEditingController();
+  final _danKey = TextEditingController();
+  final _gelUserId = TextEditingController();
+  final _gelKey = TextEditingController();
+  bool _danSaved = false;
+  bool _gelSaved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBooruAccounts();
+  }
+
+  Future<void> _loadBooruAccounts() async {
+    final danLogin = await _secure.read(key: 'danbooru_login');
+    final danKey = await _secure.read(key: 'danbooru_api_key');
+    final gelId = await _secure.read(key: 'gelbooru_user_id');
+    final gelKey = await _secure.read(key: 'gelbooru_api_key');
+    if (!mounted) return;
+    setState(() {
+      if (danLogin != null) _danLogin.text = danLogin;
+      _danSaved = (danKey?.isNotEmpty ?? false);
+      if (gelId != null) _gelUserId.text = gelId;
+      _gelSaved = (gelKey?.isNotEmpty ?? false);
+    });
+  }
 
   @override
   void dispose() {
     _tokenController.dispose();
+    _danLogin.dispose();
+    _danKey.dispose();
+    _gelUserId.dispose();
+    _gelKey.dispose();
     super.dispose();
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _downloadDict() async {
+    setState(() {
+      _dictProgress = 0;
+      _dictStatus = '下载中…';
+    });
+    try {
+      await DictManager.instance.download((p) {
+        if (mounted) setState(() => _dictProgress = p);
+      });
+      if (mounted) {
+        setState(() {
+          _dictProgress = null;
+          _dictStatus =
+              '完整词库已就绪 · ${DictManager.instance.count} 条标签';
+        });
+        _snack('词库下载完成，补全已切换完整版');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _dictProgress = null;
+          _dictStatus = '$e';
+        });
+      }
+    }
+  }
+
+  Future<void> _checkDictUpdate() async {
+    setState(() => _dictStatus = '检查更新中…');
+    try {
+      final has = await DictManager.instance.checkUpdate();
+      if (!mounted) return;
+      if (has) {
+        setState(() => _dictStatus = '有新版词库，正在下载…');
+        await _downloadDict();
+      } else {
+        setState(() => _dictStatus = '已是最新版');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _dictStatus = '检查失败：$e');
+    }
+  }
+
+  Widget _accountField(TextEditingController c, String label,
+      {bool obscure = false, String? hint}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: c,
+        obscureText: obscure,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          filled: true,
+          fillColor: kCard,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _section(String title, List<Widget> children) {
@@ -1710,11 +2392,44 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ]),
           _section('智能补全', [
-            const ListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Danbooru 中英对照表'),
-              subtitle: Text('内置精简词库可用；完整版（约 25MB，每日更新）下载将在后续版本加入'),
+              title: const Text('Danbooru 中英对照表'),
+              subtitle: Text(
+                _dictStatus ??
+                    (DictManager.instance.downloaded
+                        ? '完整版已下载 · ${DictManager.instance.count} 条标签${DictManager.instance.downloadedAt != null ? ' · ${DictManager.instance.downloadedAt!.month}/${DictManager.instance.downloadedAt!.day} 更新' : ''}'
+                        : '内置精简词库可用；完整版约 25MB、34 万+ 标签、每日更新'),
+              ),
             ),
+            if (_dictProgress != null) ...[
+              LinearProgressIndicator(
+                value: _dictProgress,
+                minHeight: 6,
+                backgroundColor: kCard,
+                color: kBlue,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              const SizedBox(height: 8),
+              Text('下载中 ${(_dictProgress! * 100).toStringAsFixed(0)}%',
+                  style: const TextStyle(fontSize: 12, color: kGray)),
+              const SizedBox(height: 8),
+            ],
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kBlue),
+                  onPressed: _dictProgress != null ? null : _downloadDict,
+                  child: Text(
+                      DictManager.instance.downloaded ? '重新下载完整版' : '下载完整版'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: _dictProgress != null ? null : _checkDictUpdate,
+                child: const Text('检查更新'),
+              ),
+            ]),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('词库自动更新'),
@@ -1725,80 +2440,115 @@ class _SettingsPageState extends State<SettingsPage> {
             const ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text('NovelAI 法典'),
-              subtitle: Text('词条有版权限制，需自行下载启用（后续版本）'),
+              subtitle: Text('词条与数据汇编有版权限制，不打包分发；需自行下载启用（后续版本）'),
             ),
           ]),
-          _section('灵感图库', [
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Danbooru / Gelbooru 账号'),
-              subtitle: Text('登录与收藏云同步将在后续版本加入，入口保留在此'),
-            ),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('默认分级'),
-              subtitle: Text('Safe'),
-            ),
+          _section('灵感图库 · Danbooru 账号', [
+            Row(children: [
+              Icon(_danSaved ? Icons.check_circle : Icons.key_outlined,
+                  color: kBlue, size: 20),
+              const SizedBox(width: 8),
+              Text(_danSaved ? '已登录，收藏可云同步' : '未登录（匿名可浏览）',
+                  style: const TextStyle(fontSize: 14)),
+            ]),
+            const SizedBox(height: 12),
+            _accountField(_danLogin, '用户名'),
+            _accountField(_danKey, 'API Key',
+                obscure: true, hint: 'Danbooru 个人资料 → API Key 里生成'),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kBlue),
+                  onPressed: () async {
+                    if (_danLogin.text.trim().isEmpty ||
+                        _danKey.text.trim().isEmpty) {
+                      _snack('用户名和 API Key 都要填');
+                      return;
+                    }
+                    await _secure.write(
+                        key: 'danbooru_login', value: _danLogin.text.trim());
+                    await _secure.write(
+                        key: 'danbooru_api_key', value: _danKey.text.trim());
+                    _danKey.clear();
+                    setState(() => _danSaved = true);
+                    _snack('Danbooru 账号已保存');
+                  },
+                  child: const Text('保存并登录'),
+                ),
+              ),
+              if (_danSaved) ...[
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: () async {
+                    await _secure.delete(key: 'danbooru_login');
+                    await _secure.delete(key: 'danbooru_api_key');
+                    setState(() => _danSaved = false);
+                  },
+                  child: const Text('退出'),
+                ),
+              ],
+            ]),
+          ]),
+          _section('灵感图库 · Gelbooru 账号', [
+            Row(children: [
+              Icon(_gelSaved ? Icons.check_circle : Icons.key_outlined,
+                  color: kBlue, size: 20),
+              const SizedBox(width: 8),
+              Text(_gelSaved ? '已登录，收藏可云同步' : '未登录（Gelbooru 浏览也需登录）',
+                  style: const TextStyle(fontSize: 14)),
+            ]),
+            const SizedBox(height: 12),
+            _accountField(_gelUserId, 'User ID',
+                hint: 'Gelbooru 账号设置里的数字 ID'),
+            _accountField(_gelKey, 'API Key',
+                obscure: true, hint: 'Gelbooru Options → API Access Credentials'),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kBlue),
+                  onPressed: () async {
+                    if (_gelUserId.text.trim().isEmpty ||
+                        _gelKey.text.trim().isEmpty) {
+                      _snack('User ID 和 API Key 都要填');
+                      return;
+                    }
+                    await _secure.write(
+                        key: 'gelbooru_user_id',
+                        value: _gelUserId.text.trim());
+                    await _secure.write(
+                        key: 'gelbooru_api_key', value: _gelKey.text.trim());
+                    _gelKey.clear();
+                    setState(() => _gelSaved = true);
+                    _snack('Gelbooru 账号已保存');
+                  },
+                  child: const Text('保存并登录'),
+                ),
+              ),
+              if (_gelSaved) ...[
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: () async {
+                    await _secure.delete(key: 'gelbooru_user_id');
+                    await _secure.delete(key: 'gelbooru_api_key');
+                    setState(() => _gelSaved = false);
+                  },
+                  child: const Text('退出'),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 8),
+            const Text('API Key 只保存在本机安全存储，界面不回显。默认分级 Safe，可在图库页切换。',
+                style: TextStyle(fontSize: 12, color: kGray)),
           ]),
           _section('关于', [
             const ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('NovelAI 客户端 v0.1.0'),
-              subtitle: Text('Flutter v1 实机测试版 · 超分/图生图/精确参考后续阶段加入'),
+              title: Text('NovelAI 客户端 v0.2.0'),
+              subtitle: Text('图生图/精确参考/灵感图库/完整词库/历史统计 · 超分与局部重绘后续阶段'),
             ),
           ]),
         ],
       ),
-    );
-  }
-}
-
-class ExplorePage extends StatefulWidget {
-  const ExplorePage({super.key});
-  @override
-  State<ExplorePage> createState() => _ExplorePageState();
-}
-
-class _ExplorePageState extends State<ExplorePage> {
-  int _source = 0; // 0 Danbooru 1 Gelbooru
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('灵感图库'),
-        backgroundColor: kBg,
-        elevation: 0,
-        foregroundColor: kInk,
-      ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('Danbooru')),
-              ButtonSegment(value: 1, label: Text('Gelbooru')),
-            ],
-            selected: {_source},
-            onSelectionChanged: (s) => setState(() => _source = s.first),
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: kBlue.withOpacity(0.14),
-              selectedForegroundColor: kBlueDark,
-            ),
-          ),
-        ),
-        const Expanded(
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Text(
-                '灵感图库将在后续版本接入\n届时可浏览图片、复制提示词、一键生图，\n并在设置里登录账号同步收藏。',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: kGray, height: 1.6),
-              ),
-            ),
-          ),
-        ),
-      ]),
     );
   }
 }
@@ -1918,6 +2668,27 @@ class _GalleryPageState extends State<GalleryPage> {
                                 Image.file(File(img.path), fit: BoxFit.cover),
                           ),
                         ),
+                        if (img.kind == '图生图' || img.refCount > 0)
+                          Positioned(
+                            left: 4,
+                            bottom: 4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.88),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                [
+                                  if (img.kind == '图生图') '图生图',
+                                  if (img.refCount > 0) '参考 ×${img.refCount}',
+                                ].join(' · '),
+                                style: const TextStyle(
+                                    fontSize: 10.5, color: kBlueDark),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           top: 4,
                           right: 4,
@@ -2024,7 +2795,8 @@ class _ImageDetailPageState extends State<ImageDetailPage> {
             child: Image.file(File(img.path), fit: BoxFit.contain),
           ),
           const SizedBox(height: 14),
-          Text('${img.model} · ${img.width}×${img.height} · 种子 ${img.seed}',
+          Text(
+              '${img.model} · ${img.width}×${img.height} · 种子 ${img.seed} · ${img.kind}${img.refCount > 0 ? ' · 精确参考 ×${img.refCount}' : ''}',
               style: const TextStyle(color: kGray, fontSize: 12.5)),
           const SizedBox(height: 10),
           const Text('正面提示词',
