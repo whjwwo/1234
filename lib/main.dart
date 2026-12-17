@@ -1,0 +1,2106 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'api.dart';
+import 'tags.dart';
+
+const Color kBlue = Color(0xFF0071E3);
+const Color kBlueDark = Color(0xFF0066CC);
+const Color kInk = Color(0xFF1D1D1F);
+const Color kGray = Color(0xFF86868B);
+const Color kBg = Color(0xFFFBFBFD);
+const Color kCard = Color(0xFFF5F5F7);
+
+void main() => runApp(const NovelAiApp());
+
+class NovelAiApp extends StatelessWidget {
+  const NovelAiApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'NovelAI 客户端',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: kBg,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: kBlue,
+          brightness: Brightness.light,
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? Colors.white : null),
+          trackColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? kBlue : null),
+        ),
+      ),
+      home: const HomePage(),
+    );
+  }
+}
+
+class GenImage {
+  String path;
+  String prompt;
+  String uc;
+  String charPrompt;
+  int seed;
+  String model;
+  int width;
+  int height;
+  bool favorite;
+  int createdAt;
+  GenImage({
+    required this.path,
+    required this.prompt,
+    required this.uc,
+    required this.charPrompt,
+    required this.seed,
+    required this.model,
+    required this.width,
+    required this.height,
+    this.favorite = false,
+    required this.createdAt,
+  });
+  Map<String, dynamic> toJson() => {
+        'path': path,
+        'prompt': prompt,
+        'uc': uc,
+        'charPrompt': charPrompt,
+        'seed': seed,
+        'model': model,
+        'width': width,
+        'height': height,
+        'favorite': favorite,
+        'createdAt': createdAt,
+      };
+  factory GenImage.fromJson(Map<String, dynamic> j) => GenImage(
+        path: j['path'] as String,
+        prompt: (j['prompt'] ?? '') as String,
+        uc: (j['uc'] ?? '') as String,
+        charPrompt: (j['charPrompt'] ?? '') as String,
+        seed: (j['seed'] as num?)?.toInt() ?? 0,
+        model: (j['model'] ?? '') as String,
+        width: (j['width'] as num?)?.toInt() ?? 832,
+        height: (j['height'] as num?)?.toInt() ?? 1216,
+        favorite: j['favorite'] == true,
+        createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class ModelOption {
+  final String id;
+  final String label;
+  const ModelOption(this.id, this.label);
+  bool get isV5 => id.contains('diffusion-5');
+}
+
+const List<ModelOption> kModels = [
+  ModelOption('nai-diffusion-5-full', 'V5 Full'),
+  ModelOption('nai-diffusion-5-curated', 'V5 Curated'),
+  ModelOption('nai-diffusion-4-5-full', 'V4.5 Full'),
+  ModelOption('nai-diffusion-4-5-curated', 'V4.5 Curated'),
+];
+
+/// 权重高亮编辑控制器：1.3::text:: 段落显示蓝色。
+class HighlightController extends TextEditingController {
+  HighlightController({super.text});
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final spans = <TextSpan>[];
+    final pattern = RegExp(r'-?\d+(?:\.\d+)?::[^:]*?::');
+    var last = 0;
+    for (final m in pattern.allMatches(text)) {
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      spans.add(TextSpan(
+        text: m.group(0),
+        style: const TextStyle(color: kBlueDark, fontWeight: FontWeight.w600),
+      ));
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return TextSpan(style: style, children: spans);
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _secure = const FlutterSecureStorage();
+  final _api = NovelAiApi();
+  final _random = Random();
+
+  String? _token;
+  Subscription? _sub;
+  bool _loadingSub = false;
+
+  ModelOption _model = kModels.first;
+  final _prompt = HighlightController(
+      text:
+          '1girl, solo, long silver hair, red eyes, white dress, looking at viewer, upper body, candlelight, warm rim light, detailed face');
+  final _uc = HighlightController(
+      text:
+          'lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry, artist name');
+  final _charPrompt = HighlightController();
+
+  int _steps = 23;
+  double _cfg = 5;
+  String _sampler = 'k_euler_ancestral';
+  int _width = 832;
+  int _height = 1216;
+  String _quality = 'light';
+  int _seed = 20261217;
+  bool _seedLocked = false;
+
+  List<GenImage> _images = [];
+  int _current = 0;
+  bool _generating = false;
+  int _genStep = 0;
+  Timer? _genTimer;
+  bool _genDoneFlash = false;
+  bool _funcOpen = false;
+
+  Directory? _docsDir;
+
+  GenImage? get _currentImage =>
+      _images.isEmpty ? null : _images[_current.clamp(0, _images.length - 1)];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _genTimer?.cancel();
+    _prompt.dispose();
+    _uc.dispose();
+    _charPrompt.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    _docsDir = await getApplicationDocumentsDirectory();
+    _token = await _secure.read(key: 'novelai_token');
+    final indexFile = File('${_docsDir!.path}/index.json');
+    if (await indexFile.exists()) {
+      try {
+        final data = jsonDecode(await indexFile.readAsString())
+            as Map<String, dynamic>;
+        final list = (data['images'] as List?) ?? const [];
+        _images = list
+            .map((e) => GenImage.fromJson(e as Map<String, dynamic>))
+            .where((e) => File(e.path).existsSync())
+            .toList();
+        _current = _images.isEmpty ? 0 : _images.length - 1;
+        if (data['prompt'] is String) _prompt.text = data['prompt'] as String;
+        if (data['uc'] is String) _uc.text = data['uc'] as String;
+        if (data['seed'] is num) _seed = (data['seed'] as num).toInt();
+        _seedLocked = data['seedLocked'] == true;
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+    if (_token != null && _token!.isNotEmpty) _refreshSub();
+  }
+
+  Future<void> _saveIndex() async {
+    if (_docsDir == null) return;
+    final data = {
+      'images': _images.map((e) => e.toJson()).toList(),
+      'prompt': _prompt.text,
+      'uc': _uc.text,
+      'seed': _seed,
+      'seedLocked': _seedLocked,
+    };
+    await File('${_docsDir!.path}/index.json')
+        .writeAsString(jsonEncode(data));
+  }
+
+  Future<void> _refreshSub() async {
+    if (_token == null || _token!.isEmpty) return;
+    setState(() => _loadingSub = true);
+    try {
+      final sub = await _api.subscription(_token!);
+      if (mounted) setState(() => _sub = sub);
+    } catch (e) {
+      _toast('订阅查询失败：$e');
+    } finally {
+      if (mounted) setState(() => _loadingSub = false);
+    }
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg, style: const TextStyle(color: kInk)),
+      backgroundColor: Colors.white,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      duration: const Duration(milliseconds: 1800),
+    ));
+  }
+
+  bool get _inQuota =>
+      _model.isV5 &&
+      _sub != null &&
+      (_sub!.usagePercent > 0 || _sub!.purchasedPercent > 0) &&
+      _steps <= 28 &&
+      _width * _height <= 1100000;
+
+  Future<void> _generate() async {
+    if (_generating) {
+      // 点按整个生成按钮取消
+      _api.cancel();
+      _genTimer?.cancel();
+      setState(() {
+        _generating = false;
+        _genStep = 0;
+      });
+      _toast('已取消生成');
+      _refreshSub();
+      return;
+    }
+    if (_token == null || _token!.isEmpty) {
+      _toast('先在设置里录入 NovelAI Token');
+      _openSettings();
+      return;
+    }
+    final seed = _seedLocked ? _seed : _random.nextInt(4294967295);
+    setState(() {
+      _generating = true;
+      _genStep = 0;
+      _seed = seed;
+    });
+    _genTimer?.cancel();
+    _genTimer = Timer.periodic(const Duration(milliseconds: 350), (t) {
+      if (!mounted || !_generating) {
+        t.cancel();
+        return;
+      }
+      if (_genStep < _steps - 1) setState(() => _genStep++);
+    });
+    try {
+      final bytes = await _api.generate(
+        token: _token!,
+        model: _model.id,
+        prompt: _prompt.text,
+        negativePrompt: _uc.text,
+        characterPrompt: _charPrompt.text,
+        width: _width,
+        height: _height,
+        steps: _steps,
+        scale: _cfg,
+        sampler: _sampler,
+        seed: seed,
+        qualityTags: _quality,
+      );
+      _genTimer?.cancel();
+      final dir = Directory('${_docsDir!.path}/images');
+      await dir.create(recursive: true);
+      final file =
+          File('${dir.path}/${DateTime.now().millisecondsSinceEpoch}.png');
+      await file.writeAsBytes(bytes);
+      final img = GenImage(
+        path: file.path,
+        prompt: _prompt.text,
+        uc: _uc.text,
+        charPrompt: _charPrompt.text,
+        seed: seed,
+        model: _model.id,
+        width: _width,
+        height: _height,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      setState(() {
+        _images.add(img);
+        _current = _images.length - 1;
+        _generating = false;
+        _genStep = _steps;
+        _genDoneFlash = true;
+      });
+      await _saveIndex();
+      _toast('生成完成');
+      Timer(const Duration(milliseconds: 900), () {
+        if (mounted) setState(() => _genDoneFlash = false);
+      });
+      _refreshSub();
+    } catch (e) {
+      _genTimer?.cancel();
+      if (mounted) {
+        setState(() {
+          _generating = false;
+          _genStep = 0;
+        });
+        _toast('$e');
+      }
+      _refreshSub();
+    }
+  }
+
+  void _selectImage(int index) {
+    if (_images.isEmpty) return;
+    setState(() {
+      _current = index.clamp(0, _images.length - 1);
+      if (!_seedLocked) _seed = _images[_current].seed;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _currentImage;
+    return Scaffold(
+      body: Stack(
+        children: [
+          // 氛围背景：当前图模糊放大
+          Positioned.fill(
+            child: img == null
+                ? Container(color: kCard)
+                : ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+                    child: Image.file(File(img.path), fit: BoxFit.cover),
+                  ),
+          ),
+          Positioned.fill(child: Container(color: Colors.white.withOpacity(0.55))),
+          SafeArea(
+            child: Column(
+              children: [
+                _topBar(),
+                Expanded(
+                  child: GestureDetector(
+                    onHorizontalDragEnd: (d) {
+                      final v = d.primaryVelocity ?? 0;
+                      if (v < -200) _selectImage(_current + 1);
+                      if (v > 200) _selectImage(_current - 1);
+                    },
+                    onLongPress: () {
+                      if (img != null) {
+                        setState(() => img.favorite = !img.favorite);
+                        _saveIndex();
+                        _toast(img.favorite ? '已收藏' : '已取消收藏');
+                      }
+                    },
+                    child: Center(
+                      child: img == null
+                          ? const Padding(
+                              padding: EdgeInsets.all(32),
+                              child: Text(
+                                '还没有图片\n在设置里录入 Token 后点生成',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: kGray, fontSize: 15),
+                              ),
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: Image.file(File(img.path),
+                                    fit: BoxFit.contain),
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                _infoRow(),
+                _dots(),
+                _bottomBar(),
+              ],
+            ),
+          ),
+          if (_funcOpen) _funcOverlay(),
+        ],
+      ),
+    );
+  }
+
+  Widget _capsule({required Widget child, VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.85),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.black.withOpacity(0.05)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.06),
+                blurRadius: 12,
+                offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Center(child: child),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    final sub = _sub;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Row(
+        children: [
+          _capsule(
+            onTap: _pickModel,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(_model.label,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600, color: kInk)),
+              const Icon(Icons.keyboard_arrow_down, size: 18, color: kGray),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          if (_model.isV5)
+            _capsule(
+              onTap: _openAccount,
+              child: sub == null
+                  ? const Text('V5 —',
+                      style: TextStyle(fontSize: 13, color: kGray))
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Text('V5 ',
+                              style: TextStyle(fontSize: 11, color: kGray)),
+                          Text(
+                              '${sub.usagePercent.toStringAsFixed(sub.usagePercent % 1 == 0 ? 0 : 1)}%',
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: kBlue)),
+                          if (sub.purchasedPercent > 0) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: kBlue.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                  '+${sub.purchasedPercent.toStringAsFixed(0)}%',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: kBlueDark)),
+                            ),
+                          ],
+                        ]),
+                        const SizedBox(height: 3),
+                        SizedBox(
+                          width: 64,
+                          child: LinearProgressIndicator(
+                            value: (sub.usagePercent / 100).clamp(0.02, 1),
+                            minHeight: 3,
+                            backgroundColor: Colors.black.withOpacity(0.08),
+                            color: kBlue,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          const SizedBox(width: 8),
+          _capsule(
+            onTap: _openAccount,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.auto_awesome, size: 15, color: kBlue),
+              const SizedBox(width: 4),
+              Text(
+                _token == null || _token!.isEmpty
+                    ? '未登录'
+                    : sub == null
+                        ? (_loadingSub ? '…' : '—')
+                        : '${sub.anlas}',
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
+              ),
+              if (_inQuota) ...[
+                const SizedBox(width: 5),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: kBlue.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text('额度内',
+                      style: TextStyle(fontSize: 11, color: kBlueDark)),
+                ),
+              ],
+            ]),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: _openSettings,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.85),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.black.withOpacity(0.05)),
+              ),
+              child: const Icon(Icons.settings_outlined, size: 20, color: kInk),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          GestureDetector(
+            onTap: _editSeed,
+            child: Text('种子 $_seed',
+                style: TextStyle(
+                    fontSize: 12,
+                    color: _seedLocked ? kBlue : kGray,
+                    fontFeatures: const [FontFeature.tabularFigures()])),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: () {
+              setState(() => _seedLocked = !_seedLocked);
+              _saveIndex();
+              _toast(_seedLocked ? '种子已锁定' : '种子已解锁');
+            },
+            child: Icon(_seedLocked ? Icons.lock : Icons.lock_open,
+                size: 15, color: _seedLocked ? kBlue : kGray),
+          ),
+          const SizedBox(width: 12),
+          Text('$_width×$_height',
+              style: const TextStyle(fontSize: 12, color: kGray)),
+          if (_images.isNotEmpty) ...[
+            const SizedBox(width: 12),
+            Text('${_current + 1} / ${_images.length}',
+                style: const TextStyle(fontSize: 12, color: kGray)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _dots() {
+    if (_images.length < 2) return const SizedBox(height: 14);
+    final start = max(0, min(_current - 6, _images.length - 13));
+    final end = min(_images.length, start + 13);
+    return SizedBox(
+      height: 16,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = start; i < end; i++)
+            GestureDetector(
+              onTap: () => _selectImage(i),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                width: i == _current ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i == _current
+                      ? kBlue
+                      : Colors.black.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _generateButton({double height = 52}) {
+    final label = _genDoneFlash
+        ? '完成'
+        : _generating
+            ? '生成中 $_genStep/$_steps'
+            : '生成';
+    return GestureDetector(
+      onTap: _generate,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: kBlue,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Stack(
+          children: [
+            Center(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_generating)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  ),
+                if (_genDoneFlash)
+                  const Icon(Icons.check, size: 18, color: Colors.white),
+                if (_generating || _genDoneFlash) const SizedBox(width: 8),
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600)),
+              ]),
+            ),
+            if (_generating)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 7,
+                child: LinearProgressIndicator(
+                  value: _steps == 0 ? 0 : _genStep / _steps,
+                  minHeight: 3,
+                  backgroundColor: Colors.white.withOpacity(0.3),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => setState(() => _funcOpen = !_funcOpen),
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.9),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.black.withOpacity(0.05)),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5)),
+                ],
+              ),
+              child: Icon(_funcOpen ? Icons.close : Icons.auto_fix_high,
+                  color: kBlue, size: 24),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.9),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.black.withOpacity(0.05)),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.07),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6)),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: _openPromptSheet,
+                      child: const Text('提示词',
+                          style: TextStyle(color: kInk, fontSize: 15)),
+                    ),
+                  ),
+                  Expanded(flex: 2, child: _generateButton(height: 46)),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: _openGallery,
+                      child: const Text('画廊',
+                          style: TextStyle(color: kInk, fontSize: 15)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _funcOverlay() {
+    final items = <(IconData, String, VoidCallback)>[
+      (Icons.image_outlined, '图生图', () => _placeholder('图生图')),
+      (Icons.zoom_in, '超分放大', () => _placeholder('超分放大')),
+      (Icons.person_search_outlined, '精确参考', () => _placeholder('精确参考')),
+      (Icons.brush_outlined, '局部重绘', () => _placeholder('局部重绘')),
+      (Icons.explore_outlined, '灵感图库', _openExplore),
+    ];
+    return Positioned.fill(
+      child: GestureDetector(
+        onTap: () => setState(() => _funcOpen = false),
+        child: Container(
+          color: Colors.black.withOpacity(0.18),
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, bottom: 84),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: Duration(milliseconds: 220 + i * 45),
+                        curve: Curves.easeOutBack,
+                        builder: (context, v, child) => Opacity(
+                          opacity: v.clamp(0, 1),
+                          child: Transform.translate(
+                              offset: Offset(0, 14 * (1 - v)), child: child),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() => _funcOpen = false);
+                              items[i].$3();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.95),
+                                borderRadius: BorderRadius.circular(22),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color: Colors.black.withOpacity(0.1),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 5)),
+                                ],
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(items[i].$1, size: 19, color: kBlue),
+                                const SizedBox(width: 8),
+                                Text(items[i].$2,
+                                    style: const TextStyle(
+                                        fontSize: 15, color: kInk)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _placeholder(String name) {
+    _toast('$name 将在后续版本加入（v1 先验证生成链路）');
+  }
+
+  Future<void> _pickModel() async {
+    final picked = await showModalBottomSheet<ModelOption>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('选择模型',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+          ),
+          for (final m in kModels)
+            ListTile(
+              title: Text(m.label),
+              subtitle: Text(m.id, style: const TextStyle(color: kGray)),
+              trailing: m.id == _model.id
+                  ? const Icon(Icons.check, color: kBlue)
+                  : null,
+              onTap: () => Navigator.pop(context, m),
+            ),
+          const SizedBox(height: 12),
+        ]),
+      ),
+    );
+    if (picked != null) setState(() => _model = picked);
+  }
+
+  Future<void> _editSeed() async {
+    final controller = TextEditingController(text: '$_seed');
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('种子'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: '种子数值'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, _random.nextInt(4294967295)),
+            child: const Text('随机'),
+          ),
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, int.tryParse(controller.text.trim())),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) {
+      setState(() => _seed = result);
+      _saveIndex();
+    }
+  }
+
+  void _openAccount() {
+    final sub = _sub;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              CircleAvatar(
+                backgroundColor: kBlue.withOpacity(0.12),
+                child: const Text('X', style: TextStyle(color: kBlue)),
+              ),
+              const SizedBox(width: 12),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(sub == null ? '未登录' : 'NovelAI ${sub.tierName}',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600)),
+                Text(sub != null && sub.active ? '订阅有效' : '在设置里录入 Token',
+                    style: const TextStyle(color: kGray, fontSize: 13)),
+              ]),
+              const Spacer(),
+              IconButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _refreshSub();
+                  },
+                  icon: const Icon(Icons.refresh, color: kBlue)),
+            ]),
+            const SizedBox(height: 16),
+            if (sub != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('${sub.anlas} Anlas',
+                    style: const TextStyle(
+                        fontSize: 28, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 14),
+              _quotaBar('V5 常规额度（剩余）', sub.usagePercent),
+              const SizedBox(height: 10),
+              _quotaBar('V5 额外额度', sub.purchasedPercent),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  sub.timeUntilNextPercent > 0
+                      ? '恢复约 ${(86400 / sub.timeUntilNextPercent).toStringAsFixed(1)}%/天 · 下个 1% 约 ${sub.timeUntilNextPercent ~/ 3600} 小时 ${(sub.timeUntilNextPercent % 3600) ~/ 60} 分 · 约可生成 ${((sub.usagePercent + sub.purchasedPercent) * 17.3).round()} 张'
+                      : '额度恢复信息暂不可用',
+                  style: const TextStyle(color: kGray, fontSize: 12.5),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('今日已生成 ${_images.where((e) => DateTime.fromMillisecondsSinceEpoch(e.createdAt).day == DateTime.now().day).length} 张（本地记录）',
+                  style: const TextStyle(color: kGray, fontSize: 13)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _quotaBar(String label, double percent) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(label, style: const TextStyle(fontSize: 13, color: kInk)),
+        const Spacer(),
+        Text('${percent.toStringAsFixed(1)}%',
+            style: const TextStyle(
+                fontSize: 13, color: kBlue, fontWeight: FontWeight.w600)),
+      ]),
+      const SizedBox(height: 5),
+      LinearProgressIndicator(
+        value: (percent / 100).clamp(0, 1),
+        minHeight: 6,
+        backgroundColor: Colors.black.withOpacity(0.07),
+        color: kBlue,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    ]);
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SettingsPage(
+          hasToken: _token != null && _token!.isNotEmpty,
+          onSaveToken: (token) async {
+            await _secure.write(key: 'novelai_token', value: token);
+            setState(() => _token = token);
+            _refreshSub();
+          },
+          onRemoveToken: () async {
+            await _secure.delete(key: 'novelai_token');
+            setState(() {
+              _token = null;
+              _sub = null;
+            });
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _openExplore() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ExplorePage()),
+    );
+  }
+
+  Future<void> _openGallery() async {
+    final result = await Navigator.push<GenImage>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => GalleryPage(
+          images: _images,
+          onChanged: () {
+            _saveIndex();
+            if (mounted) setState(() {});
+          },
+          onReuse: (img) {
+            setState(() {
+              _prompt.text = img.prompt;
+              _uc.text = img.uc;
+              _charPrompt.text = img.charPrompt;
+              _seed = img.seed;
+              _seedLocked = true;
+              _width = img.width;
+              _height = img.height;
+              final idx = _images.indexOf(img);
+              if (idx >= 0) _current = idx;
+            });
+            _saveIndex();
+            _toast('已复用提示词并锁定种子');
+          },
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      final idx = _images.indexOf(result);
+      if (idx >= 0) _selectImage(idx);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _openPromptSheet() {
+    var tab = 0; // 0 正面 1 负面 2 角色 3 参数
+    int? category; // null 全部
+    var floatPos = const Offset(-1, -1); // 悬浮窗位置（-1 表示默认右上）
+    var floatHidden = false;
+    var floatBig = false;
+
+    HighlightController controllerFor(int t) =>
+        t == 0 ? _prompt : t == 1 ? _uc : _charPrompt;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheet) {
+            final media = MediaQuery.of(context);
+            final keyboard = media.viewInsets.bottom;
+            final controller = controllerFor(tab);
+            // 自适应抬高：按内容行数估算，封顶 85%
+            final lines = '\n'.allMatches(controller.text).length +
+                (controller.text.length / 34).ceil();
+            var factor = 0.55 + max(0, lines - 4) * 0.018;
+            factor = factor.clamp(0.55, 0.85);
+            final sheetHeight = media.size.height * factor;
+
+            // 补全：当前段（最后一个逗号之后）
+            final text = controller.text;
+            final sel = controller.selection;
+            final cursor = sel.isValid ? sel.baseOffset : text.length;
+            final before = text.substring(0, cursor.clamp(0, text.length));
+            final segStart = before.lastIndexOf(',') + 1;
+            final segment = before.substring(segStart).trim();
+            final showCompletion = tab < 3 && segment.isNotEmpty;
+            final counts = showCompletion
+                ? tagCategoryCounts(segment)
+                : const <int, int>{};
+            final suggestions = showCompletion
+                ? searchTags(segment, category).take(6).toList()
+                : const <TagItem>[];
+
+            void insertTag(TagItem t) {
+              final insert = t.category == 1 ? 'artist:${t.en}' : t.en;
+              final after = text.substring(cursor.clamp(0, text.length));
+              final head = before.substring(0, segStart);
+              final newText = '$head $insert, $after'.replaceAll('  ', ' ');
+              controller.value = TextEditingValue(
+                text: newText,
+                selection:
+                    TextSelection.collapsed(offset: head.length + insert.length + 3),
+              );
+              setSheet(() => category = null);
+              _saveIndex();
+            }
+
+            final img = _currentImage;
+            return Padding(
+              padding: EdgeInsets.only(bottom: keyboard),
+              child: Container(
+                height: sheetHeight,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 40,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+                          child: Row(children: [
+                            Expanded(child: _tabBar(tab, (i) {
+                              setSheet(() {
+                                tab = i;
+                                category = null;
+                              });
+                            })),
+                            if (floatHidden && img != null)
+                              IconButton(
+                                onPressed: () =>
+                                    setSheet(() => floatHidden = false),
+                                icon: const Icon(Icons.image_outlined,
+                                    color: kBlue),
+                              ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              icon: const Icon(Icons.close, color: kGray),
+                            ),
+                          ]),
+                        ),
+                        Expanded(
+                          child: tab == 3
+                              ? _paramsTab(setSheet)
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 14),
+                                  child: Column(children: [
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: kCard,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: TextField(
+                                          controller: controller,
+                                          maxLines: null,
+                                          expands: true,
+                                          textAlignVertical:
+                                              TextAlignVertical.top,
+                                          style: const TextStyle(
+                                              fontSize: 13.5,
+                                              height: 1.45,
+                                              color: kInk),
+                                          decoration: InputDecoration(
+                                            border: InputBorder.none,
+                                            hintText: tab == 0
+                                                ? '正面提示词（支持中文/拼音补全）'
+                                                : tab == 1
+                                                    ? '负面提示词'
+                                                    : '角色提示词（自动加 girl 前缀）',
+                                            hintStyle: const TextStyle(
+                                                color: kGray, fontSize: 13),
+                                          ),
+                                          onChanged: (_) => setSheet(() {}),
+                                        ),
+                                      ),
+                                    ),
+                                    if (showCompletion) ...[
+                                      const SizedBox(height: 8),
+                                      _categoryRow(category, counts, (c) {
+                                        setSheet(() => category = c);
+                                      }),
+                                      const SizedBox(height: 4),
+                                      SizedBox(
+                                        height: 42.0 * max(1, suggestions.length),
+                                        child: suggestions.isEmpty
+                                            ? const Center(
+                                                child: Text('该分类无匹配标签',
+                                                    style: TextStyle(
+                                                        color: kGray,
+                                                        fontSize: 13)))
+                                            : ListView.builder(
+                                                physics:
+                                                    const NeverScrollableScrollPhysics(),
+                                                itemCount: suggestions.length,
+                                                itemBuilder: (context, i) {
+                                                  final t = suggestions[i];
+                                                  return InkWell(
+                                                    onTap: () => insertTag(t),
+                                                    child: SizedBox(
+                                                      height: 42,
+                                                      child: Row(children: [
+                                                        Container(
+                                                          width: 8,
+                                                          height: 8,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: _catColor(
+                                                                t.category),
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 9),
+                                                        Text(t.en,
+                                                            style: const TextStyle(
+                                                                fontSize: 14,
+                                                                color: kInk)),
+                                                        const SizedBox(width: 8),
+                                                        Expanded(
+                                                          child: Text(t.cn,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style:
+                                                                  const TextStyle(
+                                                                      fontSize:
+                                                                          12.5,
+                                                                      color:
+                                                                          kGray)),
+                                                        ),
+                                                        Text(
+                                                            t.count >= 1000
+                                                                ? '${(t.count / 1000).round()}k'
+                                                                : '${t.count}',
+                                                            style:
+                                                                const TextStyle(
+                                                                    fontSize: 11,
+                                                                    color:
+                                                                        kGray)),
+                                                        const SizedBox(width: 6),
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 5,
+                                                                  vertical: 1),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: kCard,
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        7),
+                                                          ),
+                                                          child: const Text(
+                                                              '对照表',
+                                                              style: TextStyle(
+                                                                  fontSize: 10.5,
+                                                                  color: kGray)),
+                                                        ),
+                                                      ]),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                    ],
+                                  ]),
+                                ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                          child: Row(children: [
+                            Text(
+                              _inQuota ? '额度内生成 · 约 −0.06%' : '约 −18 Anlas',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: _inQuota ? kBlueDark : kGray),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(child: _generateButton(height: 48)),
+                          ]),
+                        ),
+                      ],
+                    ),
+                    // 悬浮预览窗
+                    if (img != null && !floatHidden)
+                      Positioned(
+                        left: floatPos.dx < 0 ? null : floatPos.dx,
+                        right: floatPos.dx < 0 ? 14 : null,
+                        top: floatPos.dy < 0 ? 52 : floatPos.dy,
+                        child: GestureDetector(
+                          onPanUpdate: (d) {
+                            setSheet(() {
+                              final base = floatPos.dx < 0
+                                  ? Offset(media.size.width - 90, 52)
+                                  : floatPos;
+                              floatPos = Offset(
+                                (base.dx + d.delta.dx)
+                                    .clamp(4, media.size.width - 84),
+                                (base.dy + d.delta.dy)
+                                    .clamp(4, sheetHeight * 0.5),
+                              );
+                            });
+                          },
+                          onTap: () => setSheet(() => floatBig = !floatBig),
+                          onLongPress: () =>
+                              setSheet(() => floatHidden = true),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 240),
+                            width: floatBig
+                                ? media.size.width * 0.62
+                                : (showCompletion ? 62 : 76),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: Colors.black.withOpacity(0.22),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6)),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.file(File(img.path),
+                                  fit: BoxFit.cover),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(_saveIndex);
+  }
+
+  Color _catColor(int c) {
+    switch (c) {
+      case 1:
+        return const Color(0xFFAF52DE);
+      case 3:
+        return const Color(0xFFFF9500);
+      case 4:
+        return const Color(0xFFFF2D55);
+      case 5:
+        return kGray;
+      default:
+        return kBlue;
+    }
+  }
+
+  Widget _categoryRow(
+      int? selected, Map<int, int> counts, ValueChanged<int?> onPick) {
+    final items = <(int?, String)>[
+      (null, '全部'),
+      (4, '角色'),
+      (1, '画师'),
+      (3, '版权'),
+      (0, '常规'),
+      (5, '元数据'),
+    ];
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    return SizedBox(
+      height: 27,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, i) {
+          final (cat, label) = items[i];
+          final count = cat == null ? total : (counts[cat] ?? 0);
+          final active = selected == cat;
+          return GestureDetector(
+            onTap: () => onPick(cat),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: active ? kBlue.withOpacity(0.14) : kCard,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (cat != null) ...[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                        color: _catColor(cat), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: count == 0 && !active
+                            ? kGray.withOpacity(0.55)
+                            : active
+                                ? kBlueDark
+                                : kInk)),
+                const SizedBox(width: 3),
+                Text('$count',
+                    style: const TextStyle(fontSize: 10, color: kGray)),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _tabBar(int tab, ValueChanged<int> onPick) {
+    const labels = ['正面', '负面', '角色', '参数'];
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final w = constraints.maxWidth / labels.length;
+        return Stack(children: [
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            left: w * tab,
+            top: 0,
+            bottom: 0,
+            width: w,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(9),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.07),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2)),
+                ],
+              ),
+            ),
+          ),
+          Row(children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPick(i),
+                  child: Center(
+                    child: Text(labels[i],
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight:
+                                i == tab ? FontWeight.w600 : FontWeight.w400,
+                            color: i == tab ? kInk : kGray)),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+      }),
+    );
+  }
+
+  Widget _paramsTab(StateSetter setSheet) {
+    void update(VoidCallback fn) {
+      setState(fn);
+      setSheet(() {});
+    }
+
+    Widget chip(String label, bool active, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? kBlue.withOpacity(0.14) : kCard,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 13, color: active ? kBlueDark : kInk)),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        const Text('尺寸', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          chip('竖 832×1216', _width == 832 && _height == 1216,
+              () => update(() { _width = 832; _height = 1216; })),
+          chip('横 1216×832', _width == 1216 && _height == 832,
+              () => update(() { _width = 1216; _height = 832; })),
+          chip('方 1024×1024', _width == 1024 && _height == 1024,
+              () => update(() { _width = 1024; _height = 1024; })),
+          chip('长 832×1536', _width == 832 && _height == 1536,
+              () => update(() { _width = 832; _height = 1536; })),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          const Text('步数', style: TextStyle(fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Text('$_steps', style: const TextStyle(color: kBlue)),
+        ]),
+        Slider(
+          value: _steps.toDouble(),
+          min: 10,
+          max: 40,
+          divisions: 30,
+          activeColor: kBlue,
+          onChanged: (v) => update(() => _steps = v.round()),
+        ),
+        Row(children: [
+          const Text('CFG', style: TextStyle(fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Text(_cfg.toStringAsFixed(1), style: const TextStyle(color: kBlue)),
+        ]),
+        Slider(
+          value: _cfg,
+          min: 1,
+          max: 10,
+          divisions: 18,
+          activeColor: kBlue,
+          onChanged: (v) => update(() => _cfg = v),
+        ),
+        const SizedBox(height: 6),
+        const Text('采样器', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          chip('Euler Ancestral', _sampler == 'k_euler_ancestral',
+              () => update(() => _sampler = 'k_euler_ancestral')),
+          chip('DPM++ 2M', _sampler == 'k_dpmpp_2m',
+              () => update(() => _sampler = 'k_dpmpp_2m')),
+          chip('Euler', _sampler == 'k_euler',
+              () => update(() => _sampler = 'k_euler')),
+        ]),
+        const SizedBox(height: 18),
+        const Text('质量标签', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          chip('关', _quality == 'off', () => update(() => _quality = 'off')),
+          chip('Light', _quality == 'light',
+              () => update(() => _quality = 'light')),
+          chip('Standard', _quality == 'standard',
+              () => update(() => _quality = 'standard')),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          const Text('种子', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(width: 12),
+          Text('$_seed', style: const TextStyle(color: kGray)),
+          const Spacer(),
+          Text(_seedLocked ? '已锁定' : '未锁定',
+              style: TextStyle(color: _seedLocked ? kBlue : kGray)),
+          Switch(
+            value: _seedLocked,
+            activeColor: kBlue,
+            onChanged: (v) => update(() => _seedLocked = v),
+          ),
+        ]),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+}
+
+class SettingsPage extends StatefulWidget {
+  final bool hasToken;
+  final Future<void> Function(String token) onSaveToken;
+  final Future<void> Function() onRemoveToken;
+  const SettingsPage({
+    super.key,
+    required this.hasToken,
+    required this.onSaveToken,
+    required this.onRemoveToken,
+  });
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  final _tokenController = TextEditingController();
+  late bool _hasToken = widget.hasToken;
+  bool _showQuota = true;
+  bool _autoUpdateDict = true;
+
+  @override
+  void dispose() {
+    _tokenController.dispose();
+    super.dispose();
+  }
+
+  Widget _section(String title, List<Widget> children) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+        child: Text(title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      ),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.black.withOpacity(0.05)),
+        ),
+        child: Column(children: children),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('设置'),
+        backgroundColor: kBg,
+        elevation: 0,
+        foregroundColor: kInk,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          _section('NovelAI 账号', [
+            Row(children: [
+              Icon(_hasToken ? Icons.check_circle : Icons.key_outlined,
+                  color: kBlue, size: 20),
+              const SizedBox(width: 8),
+              Text(_hasToken ? 'Token 已保存（本机安全存储）' : '尚未录入 Token',
+                  style: const TextStyle(fontSize: 14)),
+            ]),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _tokenController,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Persistent API Token',
+                hintText: '在 NovelAI 官网账号设置里生成后粘贴',
+                filled: true,
+                fillColor: kCard,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kBlue),
+                  onPressed: () async {
+                    final token = _tokenController.text.trim();
+                    if (token.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('先粘贴 Token')));
+                      return;
+                    }
+                    await widget.onSaveToken(token);
+                    _tokenController.clear();
+                    setState(() => _hasToken = true);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Token 已保存')));
+                    }
+                  },
+                  child: const Text('保存 Token'),
+                ),
+              ),
+              if (_hasToken) ...[
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: () async {
+                    await widget.onRemoveToken();
+                    setState(() => _hasToken = false);
+                  },
+                  child: const Text('移除'),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 8),
+            const Text('Token 只保存在本机安全存储，不会上传到第三方，也不会写进源码。',
+                style: TextStyle(fontSize: 12, color: kGray)),
+          ]),
+          _section('显示', [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('显示 V5 额度'),
+              value: _showQuota,
+              activeColor: kBlue,
+              onChanged: (v) => setState(() => _showQuota = v),
+            ),
+          ]),
+          _section('智能补全', [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Danbooru 中英对照表'),
+              subtitle: Text('内置精简词库可用；完整版（约 25MB，每日更新）下载将在后续版本加入'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('词库自动更新'),
+              value: _autoUpdateDict,
+              activeColor: kBlue,
+              onChanged: (v) => setState(() => _autoUpdateDict = v),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('NovelAI 法典'),
+              subtitle: Text('词条有版权限制，需自行下载启用（后续版本）'),
+            ),
+          ]),
+          _section('灵感图库', [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Danbooru / Gelbooru 账号'),
+              subtitle: Text('登录与收藏云同步将在后续版本加入，入口保留在此'),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('默认分级'),
+              subtitle: Text('Safe'),
+            ),
+          ]),
+          _section('关于', [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('NovelAI 客户端 v0.1.0'),
+              subtitle: Text('Flutter v1 实机测试版 · 超分/图生图/精确参考后续阶段加入'),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class ExplorePage extends StatefulWidget {
+  const ExplorePage({super.key});
+  @override
+  State<ExplorePage> createState() => _ExplorePageState();
+}
+
+class _ExplorePageState extends State<ExplorePage> {
+  int _source = 0; // 0 Danbooru 1 Gelbooru
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('灵感图库'),
+        backgroundColor: kBg,
+        elevation: 0,
+        foregroundColor: kInk,
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Danbooru')),
+              ButtonSegment(value: 1, label: Text('Gelbooru')),
+            ],
+            selected: {_source},
+            onSelectionChanged: (s) => setState(() => _source = s.first),
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: kBlue.withOpacity(0.14),
+              selectedForegroundColor: kBlueDark,
+            ),
+          ),
+        ),
+        const Expanded(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text(
+                '灵感图库将在后续版本接入\n届时可浏览图片、复制提示词、一键生图，\n并在设置里登录账号同步收藏。',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kGray, height: 1.6),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class GalleryPage extends StatefulWidget {
+  final List<GenImage> images;
+  final VoidCallback onChanged;
+  final void Function(GenImage img) onReuse;
+  const GalleryPage({
+    super.key,
+    required this.images,
+    required this.onChanged,
+    required this.onReuse,
+  });
+  @override
+  State<GalleryPage> createState() => _GalleryPageState();
+}
+
+class _GalleryPageState extends State<GalleryPage> {
+  int _tab = 1; // 0 全部 1 收藏 2 超分
+  String _query = '';
+
+  List<GenImage> get _filtered {
+    var list = widget.images.reversed.toList();
+    if (_tab == 1) list = list.where((e) => e.favorite).toList();
+    if (_tab == 2) list = [];
+    if (_query.isNotEmpty) {
+      list = list
+          .where((e) =>
+              e.prompt.toLowerCase().contains(_query.toLowerCase()) ||
+              '${e.seed}'.contains(_query))
+          .toList();
+    }
+    return list;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _filtered;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('画廊'),
+        backgroundColor: kBg,
+        elevation: 0,
+        foregroundColor: kInk,
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<int>(
+            segments: [
+              ButtonSegment(
+                  value: 0, label: Text('全部 ${widget.images.length}')),
+              ButtonSegment(
+                  value: 1,
+                  label: Text(
+                      '收藏 ${widget.images.where((e) => e.favorite).length}')),
+              const ButtonSegment(value: 2, label: Text('超分')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: kBlue.withOpacity(0.14),
+              selectedForegroundColor: kBlueDark,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: '搜索提示词或种子',
+              prefixIcon: const Icon(Icons.search, color: kGray),
+              filled: true,
+              fillColor: kCard,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              isDense: true,
+            ),
+            onChanged: (v) => setState(() => _query = v.trim()),
+          ),
+        ),
+        Expanded(
+          child: list.isEmpty
+              ? Center(
+                  child: Text(
+                    _tab == 2
+                        ? '还没有超分图片\n超分引擎将在后续版本加入'
+                        : _tab == 1
+                            ? '还没有收藏\n长按主页图片或在详情里点爱心'
+                            : '还没有图片，去生成第一张吧',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: kGray, height: 1.6),
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 0.72,
+                  ),
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final img = list[i];
+                    return GestureDetector(
+                      onTap: () => _openDetail(img),
+                      child: Stack(children: [
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child:
+                                Image.file(File(img.path), fit: BoxFit.cover),
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() => img.favorite = !img.favorite);
+                              widget.onChanged();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.85),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                img.favorite
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                size: 16,
+                                color: img.favorite ? kBlue : kGray,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]),
+                    );
+                  },
+                ),
+        ),
+      ]),
+    );
+  }
+
+  void _openDetail(GenImage img) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ImageDetailPage(
+          img: img,
+          onChanged: () {
+            widget.onChanged();
+            if (mounted) setState(() {});
+          },
+          onReuse: () {
+            Navigator.pop(context); // 关详情
+            Navigator.pop(context); // 关画廊
+            widget.onReuse(img);
+          },
+          onDelete: () {
+            widget.images.remove(img);
+            try {
+              File(img.path).deleteSync();
+            } catch (_) {}
+            widget.onChanged();
+            if (mounted) setState(() {});
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class ImageDetailPage extends StatefulWidget {
+  final GenImage img;
+  final VoidCallback onChanged;
+  final VoidCallback onReuse;
+  final VoidCallback onDelete;
+  const ImageDetailPage({
+    super.key,
+    required this.img,
+    required this.onChanged,
+    required this.onReuse,
+    required this.onDelete,
+  });
+  @override
+  State<ImageDetailPage> createState() => _ImageDetailPageState();
+}
+
+class _ImageDetailPageState extends State<ImageDetailPage> {
+  @override
+  Widget build(BuildContext context) {
+    final img = widget.img;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: kBg,
+        elevation: 0,
+        foregroundColor: kInk,
+        actions: [
+          IconButton(
+            onPressed: () {
+              setState(() => img.favorite = !img.favorite);
+              widget.onChanged();
+            },
+            icon: Icon(img.favorite ? Icons.favorite : Icons.favorite_border,
+                color: img.favorite ? kBlue : kGray),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.file(File(img.path), fit: BoxFit.contain),
+          ),
+          const SizedBox(height: 14),
+          Text('${img.model} · ${img.width}×${img.height} · 种子 ${img.seed}',
+              style: const TextStyle(color: kGray, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          const Text('正面提示词',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          SelectableText(img.prompt,
+              style: const TextStyle(fontSize: 13, height: 1.5)),
+          if (img.uc.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('负面提示词',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            SelectableText(img.uc,
+                style: const TextStyle(
+                    fontSize: 13, height: 1.5, color: kGray)),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: kBlue,
+                minimumSize: const Size.fromHeight(48)),
+            onPressed: widget.onReuse,
+            child: const Text('复用提示词'),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: img.prompt));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('提示词已复制')));
+                },
+                child: const Text('复制提示词'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: '${img.seed}'));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('种子已复制')));
+                },
+                child: const Text('复制种子'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('删除这张图片？'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('取消')),
+                        FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('删除')),
+                      ],
+                    ),
+                  );
+                  if (ok == true && mounted) {
+                    widget.onDelete();
+                    Navigator.pop(context);
+                  }
+                },
+                child: const Text('删除'),
+              ),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
